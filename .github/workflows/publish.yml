@@ -1,0 +1,16 @@
+# GitHub Pages serves the gh-pages branch. This copies main there on every push, so the live site always matches main.
+name: Publish site
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: publish
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push --force origin HEAD:gh-pages

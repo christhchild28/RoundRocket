@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Round Trip rocket chess</title>
+<meta name="claude:search" content="Interactive 3D product page for Round Trip, a retro toy rocket that opens into a round chessboard with astronauts against aliens. Watch a normal board bend into the round one, take six short lessons, play the computer or a friend with legal moves and threats shown, and pull the model apart. A second model, the Classic, unrolls into a square board for normal chess. Looks like a 1950s tin toy in robin's egg blue, cream and red. Similar to other circular chess games.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 1950s tin toy: robin's egg ground, cream body, signal red, one yellow accent. One palette in both themes. */
+:root{color-scheme:light;--sky:#8ed1c9;--disc:#b9e4dc;--ink:#12333a;--red:#cf2f1b;--cream:#fff3da;--teal:#1d5f66;--sun:#ffc83d;--pad:max(16px,5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--sky);color:var(--ink);font:400 17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:400 clamp(32px,5.2vw,52px)/1.05 "Bowlby One",Impact,sans-serif;margin:0;text-wrap:balance}
+h3{font:700 20px/1.25 Figtree,system-ui,sans-serif;margin:0}
+p{margin:0;max-width:62ch}a{color:inherit}
+button,.btn{font:700 16px/1.2 Figtree,system-ui,sans-serif;min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--red);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.alt,.btn.alt{background:var(--cream);color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.band{padding:clamp(48px,8vw,96px) var(--pad)}.band>*{max-width:1160px;margin-inline:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+"camera-controls":"https://cdn.jsdelivr.net/npm/camera-controls@3.1.2/dist/camera-controls.module.js",
+"gsap":"https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js"}}</script>
+</head>
+<body>
+
+<style>
+header{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;gap:22px;padding:10px var(--pad);pointer-events:none}
+header>*{pointer-events:auto}
+header.solid{background:#fff3dafa;border-bottom:2px solid var(--ink);pointer-events:auto}
+header b{font:400 19px/1 "Bowlby One",Impact,sans-serif;margin-right:auto}
+header a{font-weight:700;text-decoration:none;padding:12px 0}
+header button{min-height:44px}
+@media(max-width:760px){header a{display:none}}
+#story{height:900vh;height:900svh;position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.stage::before,#play::before{content:"";position:absolute;left:50%;top:39%;width:min(118vw,78vh);aspect-ratio:1;border-radius:50%;background:var(--disc);transform:translate(-50%,-50%)}
+.host{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y;outline-offset:-4px;cursor:grab}
+.cap{position:absolute;left:var(--pad);right:var(--pad);bottom:max(26px,env(safe-area-inset-bottom));max-width:520px;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;pointer-events:none}
+.cap.on{opacity:1;visibility:visible}.cap a,.cap button{pointer-events:auto}
+.cap p{margin-top:10px}.cap .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.cap h2{font-size:clamp(28px,4.4vw,46px)}
+#load{position:absolute;left:0;right:0;top:36%;text-align:center;font-weight:700}
+.cap.card{transition:opacity .35s,visibility .35s,background .6s}
+@media(min-width:900px){.stage .cap.card{background:var(--cream);border-radius:18px;padding:22px 24px;width:400px;top:auto;bottom:34px;transform:none}.cap.card h2{font-size:30px}.cap.card .alt{box-shadow:inset 0 0 0 2px var(--ink)}}
+@media(min-width:900px){.cap{width:36vw;bottom:auto;top:50%;transform:translateY(-50%)}.stage::before{left:68%;top:50%;width:min(54vw,88vh)}#load{left:36%;top:48%}}
+.flat #load{position:static;text-align:left;margin-bottom:24px}
+.flat #story{height:auto}.flat .stage{position:static;height:auto;padding:90px var(--pad) 40px}.flat .stage::before,.flat .host,.flat .cap button{display:none}.flat .cap{position:static;opacity:1;visibility:visible;transform:none;width:auto;margin-bottom:28px}
+</style>
+<header><b>Round Trip</b><a href="#learn">The board</a><a href="#school">Lessons</a><a href="#parts">Parts</a><a href="#classic">Classic</a><a href="#get">Get one</a><button id="hplay">Play</button></header>
+
+<main>
+<section id="story" aria-label="How the rocket opens">
+ <div class="stage"><div class="host" id="h-story"></div><div id="load" role="status">Loading the 3D model</div>
+  <div class="cap on"><h1>The rocket that opens into a round chess set</h1><p>Real chess, with a board that goes all the way around. Astronauts on one side, aliens on the other.</p><div class="row"><button id="play1">Play</button><button class="alt" id="open1">Open it up</button></div></div>
+  <div class="cap"><h2>Lift off the nose</h2><p>A lip around the bottom holds the whole hull shut, and hidden magnets click it into place.</p></div>
+  <div class="cap"><h2>The hull falls open</h2><p>Eleven panels swing down. Their tail fins land on the table and become the legs.</p></div>
+  <div class="cap"><h2>A second layer drops in</h2><p>Eleven inner panels fill the gaps, and the board becomes a full circle.</p></div>
+  <div class="cap"><h2>The crew climbs out</h2><p>All 32 pieces travel inside, each in its own pocket. The middle tray sinks flush, with lines that show where each column crosses.</p></div>
+  <div class="cap"><h2>Two new moves to learn</h2><p>Go around the rings, or straight across the middle. The rest is the chess you know.</p><div class="row"><button id="play2">Play</button><a class="btn alt" href="#learn">Show me the board</a></div></div>
+ </div>
+</section>
+
+<style>
+#learn{background:var(--cream)}
+.two{display:grid;gap:28px clamp(28px,6vw,80px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center}}
+#map{width:100%;max-width:580px;display:block;margin:auto}
+.bend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-weight:700;max-width:520px;margin:10px auto 0}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 18px}
+.pick button{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);min-height:44px;padding:0 15px}
+.pick button[aria-pressed=true]{background:var(--ink);color:#fff}
+#why{min-height:6.2em}
+.diff{list-style:none;padding:0;margin:22px 0 0;border-top:2px solid var(--ink)}.diff li{padding:12px 0;border-bottom:1px solid #12333a44}
+</style>
+<section id="learn" class="band"><div class="two">
+ <div><svg id="map" viewBox="-119 -119 238 238" role="img" aria-label="A normal chessboard that bends into the round board"></svg>
+ <div class="bend"><label for="u">Normal</label><input type="range" id="u" min="0" max="100" value="0" aria-label="Bend the board from normal to round"><span>Round</span></div></div>
+ <div><h2>It’s the board you know, fanned out</h2>
+ <p style="margin-top:14px">Pin the eight columns together in the middle and fan them like sticks. Three short columns fill the space at the sides. Drag the slider, then pick a piece.</p>
+ <div class="pick" id="pick" role="group" aria-label="Choose what to show"></div>
+ <p id="why" aria-live="polite"></p>
+ <ul class="diff"><li><b>New: go around.</b> The two inside rings have no ends.</li><li><b>New: go across.</b> Every column carries on at the opposite side of the middle.</li><li><b>Same as always.</b> Everything else, including the two-space pawn move, castling, en passant and promotion on the far back row.</li></ul></div>
+</div></section>
+
+<style>
+#school{background:var(--teal);color:#fff}
+.les{list-style:none;padding:0;margin:26px 0;display:grid;gap:0 clamp(28px,5vw,64px);grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.les button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:64px;padding:13px 0;border-top:1px solid #ffffff66;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
+.les b{font-size:19px}.les span{grid-column:1;opacity:.9;font-size:16px}.les i{grid-column:2;grid-row:1/3;font-style:normal;font-weight:700;color:var(--sun)}
+#school :focus-visible{outline-color:#fff}
+.tally{display:flex;gap:3px;margin-top:20px;font-weight:700}.tally div{background:var(--cream);color:var(--ink);padding:12px 10px;line-height:1.2}
+.tally div:nth-child(2){background:var(--sun)}.tally div:nth-child(3){background:#8fd05a}
+.tally big{display:block;font:400 30px/1 "Bowlby One",Impact,sans-serif}
+</style>
+<section id="school" class="band"><div>
+ <h2>Learn it in six moves</h2><p style="margin-top:12px">Each lesson is one idea on the real board. The last one is a checkmate.</p>
+ <ol class="les" id="les"></ol>
+ <button class="alt" id="go1">Start the lessons</button>
+ <h3 style="margin-top:44px">Is it fair? The computer played itself 80 times</h3>
+ <div class="tally"><div style="flex:37"><big>37</big>Astronauts won</div><div style="flex:11"><big>11</big>No winner</div><div style="flex:32"><big>32</big>Aliens won</div></div>
+ <p style="margin-top:14px;font-size:15px">Both sides looked two moves ahead, after four random opening moves. That’s a good early sign, but it isn’t proof. People may find patterns the computer missed.</p>
+</div></section>
+
+<style>
+#parts{background:var(--sun)}
+.box{position:relative;height:min(66vh,500px);-webkit-mask:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000);margin:0 calc(-1*var(--pad))}
+.sl{display:grid;gap:6px;margin:14px 0 20px;font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+#plist{display:grid;border-top:2px solid var(--ink)}
+#plist button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:11px 10px;border-bottom:1px solid #12333a55;min-height:44px}
+#plist button span{grid-column:1/-1;font-size:15px}
+#plist button b:last-of-type{font-variant-numeric:tabular-nums}
+#plist button[aria-pressed=true]{background:var(--ink);color:#fff}
+#plist button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.size{display:grid;gap:10px;margin-top:22px}.size div{background:var(--ink);color:#fff;font-weight:700;padding:9px 12px;border-radius:6px;white-space:nowrap}
+.note{font-size:15px;margin-top:16px}
+@media(min-width:900px){.box{margin:0;height:660px}#parts .two{align-items:start}}
+</style>
+<section id="parts" class="band"><div class="two">
+ <div><div class="box"><div class="host" id="h-parts"></div></div>
+ <label class="sl" for="ex">Pull it apart<input type="range" id="ex" min="0" max="100" value="100"></label></div>
+ <div><h2>Every part fits a small printer</h2><p style="margin:14px 0 18px">Tap a part to find it on the model. The bed needs to be 180 mm square, the size of a Bambu Lab A1 mini.</p>
+ <div id="plist"></div>
+ <div class="size"><div style="width:100%">Closed, 236 mm tall</div><div style="width:96%;background:var(--red)">Open, 227 mm across</div></div>
+ <p class="note">These sizes come from the 3D model on this page. The set hasn’t been test printed yet, so expect small changes to hinges and gaps. Small magnets are dangerous if swallowed. Keep loose ones, and any broken part that holds one, away from children.</p></div>
+</div></section>
+
+<style>
+#plan{background:var(--sky)}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:26px clamp(28px,5vw,64px);grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.steps li{border-top:3px solid var(--ink);padding-top:12px;display:grid;gap:6px;align-content:start}
+.steps li:first-child{border-color:var(--red)}.steps em{font-style:normal;font-weight:700;color:#a5200f}
+</style>
+<section id="plan" class="band"><div><h2>One hard problem at a time</h2><p style="margin-top:12px">The full rocket has a lot of moving parts. So each test print answers one question before the next one starts.</p>
+<ol class="steps"><li><em>First up</em><h3>Three panels and a hinge</h3><p>Do two hull panels and one inner panel close without rubbing, and open flat?</p></li><li><h3>A quarter of the ring</h3><p>Do the small gaps still work when six panels sit side by side?</p></li><li><h3>The whole hull and nose</h3><p>Do the lip and magnets hold all 22 panels shut when you pick it up?</p></li><li><h3>Tray and engine bell</h3><p>Does the tray slide down smoothly and stop level with the board?</p></li><li><h3>Pieces</h3><p>Can you tell the six kinds apart, and pick them up from the narrow inside ring?</p></li><li><h3>A full game</h3><p>Two people, no instructions except the lessons on this page.</p></li></ol></div></section>
+
+<style>
+#classic{background:var(--ink);color:#fff}#classic :focus-visible{outline-color:#fff}
+#classic .box{height:min(70vh,540px)}
+.spec{list-style:none;padding:0;margin:22px 0 0;border-top:2px solid #fff}.spec li{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #ffffff44}.spec b{text-align:right}
+#classic .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+@media(min-width:900px){#classic .box{height:660px}}
+</style>
+<section id="classic" class="band"><div class="two">
+ <div><div class="box"><div class="host" id="h-classic"></div></div>
+ <label class="sl" for="cu">Open and close it<input type="range" id="cu" min="0" max="100" value="0"></label></div>
+ <div><h2>Meet the Classic</h2><p style="margin-top:14px">A second rocket for the chess you already know. The hull is eight strips, one for each column. Twist off the nose, lift the hull away and unroll it into a square board. The crew waits on a four-floor stack inside.</p>
+ <ul class="spec"><li><span>Closed</span><b>275 mm tall</b></li><li><span>Board</span><b>168 × 168 mm</b></li><li><span>Folding parts</span><b>8 strips, 7 hinges</b></li><li><span>Rules</span><b>Normal chess</b></li><li><span>Hinge pins</span><b>1.75 mm filament</b></li><li><span>Nose and engine</span><b>Twist to lock, no magnets</b></li></ul>
+ <div class="row"><button id="cplay">Play the Classic</button><button class="alt" id="cgo">Open it</button><button class="alt" data-want="classic">Tell me when it’s ready</button></div>
+ <p class="note">Sizes come from the finished part designs. Nothing has been test printed yet.</p></div>
+</div></section>
+
+<style>
+#get{background:var(--cream)}
+.offers{display:grid;gap:0 clamp(28px,6vw,80px);margin-top:28px}
+.offers>div{border-top:3px solid var(--ink);padding:18px 0 30px;display:grid;gap:12px;align-content:start;justify-items:start}
+.offers strong{font:400 44px/1 "Bowlby One",Impact,sans-serif}
+.offers ul{margin:0;padding-left:20px}
+@media(min-width:760px){.offers{grid-template-columns:1fr 1fr}}
+#list{background:var(--red);color:#fff}
+form{display:grid;gap:16px;margin-top:24px;max-width:620px}
+form label{font-weight:700;display:grid;gap:6px}
+input[type=email],select{font:500 17px Figtree,system-ui,sans-serif;height:52px;border:0;border-radius:8px;padding:0 14px;background:#fff;color:var(--ink);width:100%}
+#list button{background:var(--ink)}#list :focus-visible{outline-color:#fff}
+#said{font-weight:700;min-height:1.5em}
+footer{background:var(--ink);color:#fff;font-size:15px}footer p+p{margin-top:10px}
+</style>
+<section id="get" class="band"><div><h2>Print it yourself, or get it ready to play</h2>
+ <div class="offers">
+  <div><h3>Print files</h3><strong>$24</strong><p>For anyone with a printer and a free weekend.</p><ul><li>Files for every part, laid out for a 180 mm bed</li><li>Step-by-step assembly guide</li><li>The six lessons as a printed card</li></ul><button data-want="files">Tell me when files are ready</button></div>
+  <div><h3>Finished set</h3><strong>$140</strong><p>Printed, assembled and checked by hand.</p><ul><li>Rocket, tray and all 32 pieces</li><li>Hinge pins already fitted</li><li>Printed rules card</li></ul><button data-want="set">Tell me when sets are ready</button></div>
+ </div><p class="note">Sample prices while the design is being finished. Nothing is on sale yet.</p></div></section>
+
+<section id="list" class="band"><div><h2>Be there for the launch</h2><p style="margin-top:12px">Leave your email and we’ll write once, when it’s ready.</p>
+ <form id="wait" novalidate><label for="email">Email<input id="email" type="email" autocomplete="email" required></label>
+ <label for="want">I’m interested in<select id="want"><option value="files">Print files</option><option value="set">A finished set</option><option value="both">Both</option><option value="classic">The Classic (square board)</option></select></label>
+ <div><button>Join the waitlist</button></div><p id="said" role="status"></p></form></div></section>
+</main>
+<footer class="band"><div><p>Round Trip is a working name for a design in progress.</p><p>Made with <a href="https://github.com/mrdoob/three.js">three.js</a>, <a href="https://github.com/greensock/GSAP">GSAP</a> and <a href="https://github.com/yomotsu/camera-controls">camera-controls</a>.</p></div></footer>
+
+<style>
+#play{position:fixed;inset:0;z-index:20;background:var(--sky);overflow:hidden;overscroll-behavior:none}
+#play::before{top:50%}#play canvas{touch-action:none}
+.top,.bot{position:absolute;left:0;right:0;display:flex;gap:8px;align-items:center;padding:12px max(12px,2vw);pointer-events:none}
+.top>*,.bot>*{pointer-events:auto}
+.top{top:0;padding-top:max(12px,env(safe-area-inset-top))}.bot{bottom:0;justify-content:center;flex-wrap:wrap;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#turn{flex:1;font-size:16px;line-height:1.3}#turn b{font:400 20px/1.15 "Bowlby One",Impact,sans-serif;display:block}
+.bot button{min-height:44px;padding:0 15px;font-size:15px}
+@media(max-width:480px){.bot{gap:6px}.bot button{padding:0 11px;font-size:14px}h1{font-size:30px}}
+.dlg{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:var(--cream);border-radius:16px;padding:16px;width:min(92vw,400px);text-align:center;box-shadow:0 10px 30px #12333a55}
+.dlg div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.dlg button{padding:0 14px}
+#talk{bottom:78px;text-align:left}#talk div{justify-content:flex-start}#talkt{font-weight:500}
+#menu{position:absolute;inset:0;display:grid;place-items:end center;padding:16px;background:linear-gradient(#0000 30%,#12333a88);overflow:auto}
+#menu>div{background:var(--cream);border-radius:20px;padding:22px;width:min(100%,440px);display:grid;gap:14px}
+#menu h2{font-size:28px}#menu .lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}#menu .lv button{padding:0 6px}
+#menu p{font-weight:700}#menu .alt2{background:var(--ink)}#menu .alt{background:none;box-shadow:inset 0 0 0 2px var(--ink)}
+#risk[aria-pressed=true]{background:var(--red);color:#fff}
+</style>
+<div id="play" role="dialog" aria-modal="true" aria-label="Chess game" hidden>
+ <div class="host" id="h-play"></div>
+ <div id="hud">
+ <div class="top"><div id="turn" aria-live="polite"></div><button class="alt" id="quit">Close</button></div>
+ <div class="dlg" id="talk" role="status" hidden><p id="talkt"></p><div id="talkb"></div></div>
+ <div class="dlg" id="promo" hidden><b>Promote your pawn to</b><div><button data-p="Q">Queen</button><button data-p="R">Rook</button><button data-p="B">Bishop</button><button data-p="N">Knight</button></div></div>
+ <div class="bot"><button class="alt" id="undo">Undo</button><button class="alt" id="risk" aria-pressed="false">Threats</button><button class="alt" id="spin">Turn</button><button class="alt" id="view">Top view</button><button class="alt" id="fresh">Menu</button></div></div>
+ <div id="menu" hidden><div><h2 id="mhead">How do you want to play?</h2><button id="cont" data-go="cont">Continue your game</button><button id="mlearn" data-go="learn">Learn the board first</button><div><p>Against the computer</p><div class="lv"><button class="alt2" data-go="cpu" data-l="easy">Easy</button><button class="alt2" data-go="cpu" data-l="medium">Medium</button><button class="alt2" data-go="cpu" data-l="hard">Hard</button></div></div><button class="alt2" data-go="friend">Two players, one screen</button><button class="alt" id="quit2">Back to the page</button></div></div>
+</div>
+
+<script id="engine">
+/* Round Trip chess. The board is an ordinary chessboard's eight rows, bent so the middle becomes a ring you can cross.
+   Space = ring*22 + column. Ring 0 is beside the middle, ring 3 is the back row. Column c meets column c+11 across the middle.
+   22 columns (not 24) keeps the light/dark pattern true both around the rings and across the middle, so bishops keep their color. */
+const makeRules = square => { // square=true: the same eight rows without the wrap, which is an ordinary chessboard
+  const N = 22, HALF = 11, W = c => ((c % N) + N) % N;
+  const ring = q => (q / N) | 0, col = q => q % N, dark = q => (ring(q) + col(q)) % 2;
+  const pad = c => c < 8 ? 0 : c >= 11 && c < 19 ? 1 : -1;            // whose home columns
+  const on = q => (!square && ring(q) < 2) || pad(col(q)) >= 0;                    // the two gaps have no outer spaces
+  const at = (q, din, dc) => {                                        // din rows toward (and over) the middle, dc columns around
+    let r = ring(q) - din, c = col(q) + dc; if (square) { const f = col(q) % HALF + dc; if (f < 0 || f > 7) return -1; } if (r < 0) { r = -1 - r; c += HALF; } if (r > 3 || r < 0) return -1;
+    const t = r * N + W(c); return on(t) ? t : -1; };
+  const NAME = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+  const BACK = 'RNBQKBNR', men = [];                                  // ids 0-15 astronauts, 16-31 aliens
+  for (const s of [0, 1]) { for (let i = 0; i < 8; i++) men.push({ side: s, type: s ? BACK[i] : BACK[i], home: 3 * N + s * 11 + i }); for (let i = 0; i < 8; i++) men.push({ side: s, type: 'P', home: 2 * N + s * 11 + i }); }
+  const LINE = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const HOP = [[1, 2], [1, -2], [-1, 2], [-1, -2], [2, 1], [2, -1], [-2, 1], [-2, -1]];
+  // Every ray is worked out once: RAY[kind][space] = list of paths
+  const ray = (q, d, n) => { const o = []; for (let k = 1; k <= n; k++) { const t = at(q, d[0] * k, d[1] * k); if (t < 0 || t === q) break; o.push(t); } return o; };
+  const table = (ds, n) => Array.from({ length: 88 }, (_, q) => on(q) ? ds.map(d => ray(q, d, n)).filter(r => r.length) : []);
+  const RL = table(LINE, 21), RD = table(DIAG, 7), HN = table(HOP, 1).map(l => [...new Set(l.map(r => r[0]))]), KN = table([...LINE, ...DIAG], 1).map(l => [...new Set(l.map(r => r[0]))]);
+  // Pawns: crossed=0 heading in, 1 heading out
+  const ahead = (q, x, n = 1) => at(q, x ? -n : n, 0), takes = (q, x) => [at(q, x ? -1 : 1, 1), at(q, x ? -1 : 1, -1)];
+  const start = () => { const b = new Int8Array(88).fill(-1), x = new Uint8Array(32), type = men.map(m => m.type); men.forEach((m, i) => b[m.home] = i); return { b, type, x, moved: new Uint8Array(32), ep: -1, turn: 0, quiet: 0 }; };
+  const copy = S => ({ b: S.b.slice(), type: S.type.slice(), x: S.x.slice(), moved: S.moved.slice(), ep: S.ep, turn: S.turn, quiet: S.quiet });
+  const side = i => i >> 4, kingAt = (S, s) => S.b.indexOf(s * 16 + 4);
+  function hit(S, q, by) { // is space q threatened by side `by`?
+    const b = S.b, T = S.type;
+    for (const t of HN[q]) if (b[t] >= 0 && side(b[t]) === by && T[b[t]] === 'N') return true;
+    for (const t of KN[q]) { const i = b[t]; if (i < 0 || side(i) !== by) continue; if (T[i] === 'K') return true; if (T[i] === 'P') { const k = takes(t, S.x[i]); if (k[0] === q || k[1] === q) return true; } }
+    for (const [R, a] of [[RL, 'R'], [RD, 'B']]) for (const r of R[q]) for (const t of r) { const i = b[t]; if (i < 0) continue; if (side(i) === by && (T[i] === a || T[i] === 'Q')) return true; break; }
+    return false; }
+  const check = (S, s) => hit(S, kingAt(S, s), 1 - s);
+  function moves(S, id, attack) { // before testing for check
+    const q = S.b.indexOf(id); if (q < 0) return []; const out = new Map(), me = side(id), t = S.type[id], b = S.b;
+    const add = (to, path, o) => { const p = out.get(to); if (!p || p.path.length > path.length) out.set(to, { id, from: q, to, path, cap: b[to], ...o }); };
+    if (t === 'P') { const x = S.x[id], x1 = to => x || (ring(q) === 0 && to >= 0 && ring(to) === 0) ? 1 : 0;
+      const win = to => ring(to) === 3 && pad(col(to)) === 1 - me;
+      for (const c of takes(q, x)) if (c >= 0) { if (attack || (b[c] >= 0 && side(b[c]) !== me)) add(c, [q, c], { x: x1(c), promo: win(c) }); else if (c === S.ep && b[c] < 0) { const v = S.epv; if (side(v) !== me) add(c, [q, c], { x: x1(c), cap: v, ep: true }); } }
+      if (!attack) { const a = ahead(q, x); if (a >= 0 && b[a] < 0) { add(a, [q, a], { x: x1(a), promo: win(a) }); if (q === men[id].home && !S.moved[id]) { const d = ahead(q, x, 2); if (d >= 0 && b[d] < 0) add(d, [q, a, d], { x: 0, two: a }); } } }
+      return [...out.values()]; }
+    if (t === 'N' || t === 'K') { for (const to of (t === 'N' ? HN : KN)[q]) if (attack || b[to] < 0 || side(b[to]) !== me) add(to, [q, to]);
+      if (t === 'K' && !attack && !S.moved[id] && !hit(S, q, 1 - me)) for (const [r, d] of [[0, -1], [7, 1]]) { const rk = me * 16 + r; if (S.moved[rk] || S.type[rk] !== 'R' || S.b.indexOf(rk) !== men[rk].home) continue; let ok = true; for (let c = q + d; c !== men[rk].home; c += d) if (b[c] >= 0) ok = false; if (ok && !hit(S, q + d, 1 - me)) add(q + 2 * d, [q, q + d, q + 2 * d], { castle: [rk, men[rk].home, q + d] }); }
+      return [...out.values()]; }
+    for (const R of t === 'R' ? [RL] : t === 'B' ? [RD] : [RL, RD]) for (const r of R[q]) { const path = [q]; for (const to of r) { path.push(to); if (b[to] >= 0) { if (attack || side(b[to]) !== me) add(to, path.slice()); break; } add(to, path.slice()); } }
+    return [...out.values()]; }
+  function apply(S, m, p) { const Z = copy(S), b = Z.b; b[m.from] = -1; if (m.ep) b[b.indexOf(m.cap)] = -1; b[m.to] = m.id; Z.moved[m.id] = 1; Z.ep = -1; Z.quiet++;
+    if (m.cap >= 0 || S.type[m.id] === 'P') Z.quiet = 0;
+    if (m.x !== undefined) Z.x[m.id] = m.x; if (m.two !== undefined) { Z.ep = m.two; Z.epv = m.id; } if (m.promo) Z.type[m.id] = p || 'Q';
+    if (m.castle) { b[m.castle[1]] = -1; b[m.castle[2]] = m.castle[0]; Z.moved[m.castle[0]] = 1; }
+    Z.turn = 1 - S.turn; return Z; }
+  const legal = (S, id) => side(id) !== S.turn ? [] : moves(S, id).filter(m => m.cap % 16 !== 4 || m.cap < 0).filter(m => !check(apply(S, m), S.turn));
+  const all = S => { const o = []; for (let q = 0; q < 88; q++) if (S.b[q] >= 0 && side(S.b[q]) === S.turn) o.push(...legal(S, S.b[q])); return o; };
+  function status(S) { const c = check(S, S.turn), any = all(S).length > 0, live = [...S.b].filter(i => i >= 0).map(i => S.type[i]).filter(t => t !== 'K');
+    return { check: c, over: !any ? (c ? 'mate' : 'stalemate') : S.quiet >= 100 ? 'fifty' : !live.length || (live.length === 1 && 'BN'.includes(live[0])) ? 'material' : '' }; }
+  /* Computer player: looks a few moves ahead, then keeps going through captures */
+  const VAL = { P: 100, N: 300, B: 340, R: 520, Q: 950, K: 0 };
+  function score(S) { let s = 0; for (let q = 0; q < 88; q++) { const i = S.b[q]; if (i < 0) continue; const t = S.type[i], r = ring(q); let v = VAL[t];
+      if (t === 'P') { const row = S.x[i] ? 4 + r : 3 - r; v += [0, 0, 6, 16, 28, 60, 130, 0][row]; if (S.x[i] && pad(col(q)) < 0) v -= 30; } else if (t === 'N') v += (3 - r) * 14 + (r === 3 ? -14 : 0); else if (t === 'B') v += r < 3 ? 14 : 0; else if (t === 'K') v += r === 3 ? 24 : r === 2 ? 0 : -40; else if (t === 'Q') v += r < 3 ? 4 : 0;
+      s += side(i) === S.turn ? v : -v; } return s; }
+  function order(S, ms) { return ms.map(m => [m, (m.cap >= 0 ? 10 * VAL[S.type[m.cap]] - VAL[S.type[m.id]] + 1e4 : 0) + (m.promo ? 9e3 : 0)]).sort((a, b) => b[1] - a[1]).map(a => a[0]); }
+  const raw = (S, caps) => { const o = []; for (let q = 0; q < 88; q++) if (S.b[q] >= 0 && side(S.b[q]) === S.turn) for (const m of moves(S, S.b[q])) if (!caps || m.cap >= 0 || m.promo) o.push(m); return o; };
+  let nodes = 0, stop = 0;
+  function search(S, d, a, b, qd) { nodes++; if (stop && (nodes & 255) === 0 && Date.now() > stop) throw stop;
+    if (kingAt(S, S.turn) < 0) return -9e5; const chk = d <= 0 && qd > 0 ? false : check(S, S.turn);
+    if (d <= 0) { const s = score(S); if (s >= b || qd <= 0) return s; if (s > a) a = s; }
+    let best = d <= 0 ? a : -1e6, any = false;
+    for (const m of order(S, raw(S, d <= 0))) { const Z = apply(S, m); if (check(Z, S.turn)) continue; any = true; const v = -search(Z, d - 1, -b, -a, d <= 0 ? qd - 1 : qd); if (v > best) best = v; if (v > a) a = v; if (a >= b) break; }
+    return !any && d > 0 ? (chk ? -1e5 - d : 0) : best; }
+  function think(S, { depth = 2, ms = 0, noise = 0, rnd = Math.random } = {}) { stop = ms ? Date.now() + ms : 0; let list = order(S, all(S)).map(m => [m, 0]), done = list;
+    try { for (let d = 1; d <= depth; d++) { let a = -1e6; const now = []; for (const [m] of list) { const v = -search(apply(S, m), d - 1, -1e6, noise ? 1e6 : -a, 4); now.push([m, v]); if (v > a) a = v; } now.sort((p, q) => q[1] - p[1]); list = done = now; if (now[0][1] > 9e4) break; } } catch (e) { if (e !== stop) throw e; }
+    if (!done.length) return null; const top = done[0][1], near = done.filter(x => x[1] >= top - noise); return near[(rnd() * near.length) | 0][0]; }
+  return { N, HALF, W, ring, col, dark, pad, on, at, men, NAME, start, copy, moves, legal, all, apply, status, check, hit, kingAt, side, think, score, ahead, VAL };
+};
+const RT = makeRules(false), RC = makeRules(true); // round board, square board
+</script>
+
+<script>
+/* The board that bends. Eight columns fan out around the middle; three short ones fill in. */
+{
+  const $ = i => document.getElementById(i), map = $('map'), G = { Q: '♛', R: '♜', B: '♝', N: '♞', K: '♚', P: '♟' }, R0 = 45.5, STEP = Math.PI / 11, TAN = Math.tan(STEP / 2);
+  const q = (r, c) => r * 22 + c, cells = [];
+  for (let j = 0; j < 11; j++) for (let k = 0; k < 8; k++) cells.push({ j, k, q: k < 4 ? q(3 - k, j) : q(k - 4, j + 11) });
+  const show = {
+    S: ['Setup', 0, 'Two rows each, facing the middle. Follow any column: it leaves your side, crosses the middle and ends at your opponent’s back row, eight spaces in all.'],
+    R: ['Rook', q(1, 4), 'On an open inside ring, a rook can go all the way around. It can also cross the middle and keep going down the opposite column.'],
+    B: ['Bishop', q(2, 2), 'Diagonals curve, and they keep curving the same way after the middle. A bishop never changes color. That’s why there are 22 columns, not 24.'],
+    Q: ['Queen', q(1, 4), 'Rook and bishop together. In the open she reaches more spaces than on a normal board, so look both ways before you move.'],
+    N: ['Knight', q(0, 5), 'The same L-shaped jump. Beside the middle, it can land on the far side in one hop.'],
+    K: ['King', q(3, 4), 'One space in any direction. He starts on a back row with two ends, so nobody can sneak in from the side on the first moves.'],
+    P: ['Pawn', q(2, 4), 'One space toward the middle, or two on its first move. Then across, and out to the far back row to be promoted.'] };
+  let mode = 'S', u = 0; const mix = (a, b) => a + (b - a) * u;
+  map.innerHTML = '<circle id="mid" r="42" fill="#12333a"/><g id="lines" stroke="#fff3da" stroke-width=".7"></g><g id="cs"></g>';
+  $('lines').innerHTML = cells.filter(c => c.k === 0).map(() => '<line/>').join('');
+  $('cs').innerHTML = cells.map(c => `<g><polygon/><circle r="4.2" fill="#cf2f1b" stroke="#fff" stroke-width="1.1"/><text text-anchor="middle" dominant-baseline="central" font-size="14"></text></g>`).join('');
+  const el = [...$('cs').children], ln = [...$('lines').children];
+  function draw() {
+    const s = show[mode], from = s[1]; let go = new Set(), S = RT.start(), id = -1;
+    if (mode !== 'S') { S.b.fill(-1); id = RT.men.findIndex(m => m.type === mode); if (mode === 'P') id = 12; if (mode === 'K') S.moved[4] = 1; S.b[from] = id; go = new Set(RT.moves(S, id).map(m => m.to)); if (mode === 'P') { let p = from, x = 0; while ((p = RT.ahead(p, x)) >= 0) { if (RT.col(p) > 10) x = 1; go.add(p); } } }
+    $('mid').setAttribute('opacity', u); $('lines').setAttribute('opacity', u * .7);
+    cells.forEach((c, i) => {
+      const extra = c.j > 7, a = (c.j - 3.5) * STEP * (extra ? 1 : u), x0 = extra ? 0 : (c.j - 3.5) * 17 * (1 - u), t = 3.5 - c.k, sg = Math.sign(t), n = Math.abs(t) - .5, r = extra ? R0 + 8.5 + 17 * n : mix(8.5 + 17 * n, R0 + 8.5 + 17 * n);
+      const P = (x, v) => [x0 + x * Math.cos(a) + v * Math.sin(a), -x * Math.sin(a) + v * Math.cos(a)], w = v => (extra ? v * TAN : mix(8.5, v * TAN)) - .35, i0 = r - 8.2, o0 = r + 8.2;
+      const [poly, dot, tx] = el[i].children, on = RT.on(c.q), sel = c.q === from && mode !== 'S';
+      poly.setAttribute('points', [P(-w(i0), sg * i0), P(w(i0), sg * i0), P(w(o0), sg * o0), P(-w(o0), sg * o0)].map(p => p.map(v => v.toFixed(2)).join()).join(' '));
+      poly.setAttribute('fill', sel ? '#ffc83d' : !on ? '#12333a' : RT.dark(c.q) ? '#2f8088' : '#f6dfb4'); el[i].setAttribute('opacity', extra ? (on ? 1 : .16) * Math.max(0, u * 1.6 - .6) : 1);
+      const [cx, cy] = P(0, sg * r); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.style.display = go.has(c.q) ? '' : 'none';
+      const p = S.b[c.q]; tx.textContent = p >= 0 ? G[S.type[p]] + '\uFE0E' : ''; tx.setAttribute('x', cx); tx.setAttribute('y', cy + .6); tx.setAttribute('fill', p > 15 ? '#5b2a86' : mode === 'S' ? '#b3200f' : '#12333a');
+    });
+    ln.forEach((l, j) => { const a = (j - 3.5) * STEP; for (const [k, v] of [['x1', Math.sin(a) * 41], ['y1', Math.cos(a) * 41], ['x2', -Math.sin(a) * 41], ['y2', -Math.cos(a) * 41]]) l.setAttribute(k, v); });
+    $('why').textContent = s[2]; for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.t === mode);
+  }
+  $('pick').innerHTML = Object.entries(show).map(([t, [n]]) => `<button data-t="${t}">${n}</button>`).join('');
+  $('pick').onclick = e => { if (e.target.dataset.t) { mode = e.target.dataset.t; draw(); } };
+  let auto = 0; $('u').oninput = e => { auto++; u = e.target.value / 100; draw(); };
+  draw();
+  const seeMap = new IntersectionObserver(es => { if (!es[0].isIntersecting || auto) return; const me = ++auto, t0 = performance.now(); seeMap.disconnect();
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) { u = 1; $('u').value = 100; return draw(); }
+    const f = t => { if (auto !== me) return; const x = Math.min(1, Math.max(0, (t - t0 - 900) / 3400)); u = x * x * x * (x * (x * 6 - 15) + 10); $('u').value = u * 100; draw(); if (x < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }, { threshold: .6 });
+  seeMap.observe(map);
+}
+</script>
+
+<script type="module">
+/* Waitlist. Hosting this page yourself? Put a form endpoint here (Formspree, Buttondown and similar) and sign-ups go there. */
+const WAITLIST_URL = '';
+const $ = i => document.getElementById(i), said = $('said');
+document.querySelectorAll('[data-want]').forEach(b => b.onclick = () => { $('want').value = b.dataset.want; $('list').scrollIntoView({ behavior: 'smooth' }); $('email').focus({ preventScroll: true }); });
+$('wait').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('email').value.trim(), row = { email, want: $('want').value, at: new Date().toISOString() }, btn = e.target.querySelector('button');
+  if (!$('email').checkValidity() || !email) { said.textContent = 'That email doesn’t look right. Check it and try again.'; $('email').focus(); return; }
+  btn.disabled = true; said.textContent = 'Saving…';
+  try {
+    if (WAITLIST_URL) { const r = await fetch(WAITLIST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(row) }); if (!r.ok) throw 0; }
+    else {
+      const db = await Promise.race([window.claude?.use?.('db'), new Promise(r => setTimeout(r, 10000))]);
+      if (!db) throw 0;
+      const user = await window.claude.use('user'), id = user && await user.id(); if (!id) throw 0;
+      await db.doc('waitlist/' + id).set(row); // one entry per person; only the page's owner and editors can read them all
+    }
+    said.textContent = 'You’re on the list.'; $('email').value = '';
+  } catch { said.textContent = 'Sign-ups aren’t open on this preview yet, so nothing was saved.'; }
+  btn.disabled = false;
+};
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import CameraControls from 'camera-controls';
+import gsap from 'gsap';
+
+const $ = i => document.getElementById(i), PI = Math.PI, V3 = THREE.Vector3;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const C = { cream: '#fbe9c8', red: '#c92a17', teal: '#1f6b73', ink: '#12333a', gold: '#e0a02e', white: '#f7f3ea', green: '#6fb536', violet: '#5b2a86', black: '#0d1416', sun: '#ffc83d' };
+const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => { const x = clamp((t - a) / (b - a)); return x * x * x * (x * (x * 6 - 15) + 10); };
+
+/* ---------- Geometry helpers ---------- */
+function tint(g, col, o = {}) {
+  g = g.index ? g.toNonIndexed() : g.clone(); g.deleteAttribute('uv');
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.r || [0, 0, 0])));
+  const s = o.s === undefined ? [1, 1, 1] : Array.isArray(o.s) ? o.s : [o.s, o.s, o.s];
+  g.applyMatrix4(new THREE.Matrix4().compose(new V3(...(o.p || [0, 0, 0])), q, new V3(...s)));
+  const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+const cyl = (a, b, h, n = 32) => new THREE.CylinderGeometry(a, b, h, n), ball = (r, n = 20) => new THREE.SphereGeometry(r, n, Math.ceil(n * .7));
+const box = (x, y, z, r = .4) => new RoundedBoxGeometry(x, y, z, 2, r), pill = (r, l) => new THREE.CapsuleGeometry(r, l, 5, 14);
+const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n);
+const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 }), shiny = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .16, metalness: .25 });
+const ghost = new THREE.MeshStandardMaterial({ color: '#fff3da', transparent: true, opacity: .2, depthWrite: false });
+const meshOf = (list, mat = matte) => { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; m.userData.mat = mat; return m; };
+
+/* ---------- Sizes, in millimetres ---------- */
+const HUB = 38, R0 = 45.5, RW = 17, THICK = 3.2, HALF = PI / 22, TANH = Math.tan(HALF); // board height, inside edge, ring width, panel thickness, half a column
+const HULL = { a: 6.6, b: 2.2, up: 79 * PI / 180 }, INNER = { a: 2.2, b: 2.2, up: 81.2 * PI / 180 }; // hinge pin place and closed angle for the two layers
+const TOP = HUB, POCKET = 1.5, TRAY_T = 3, DECK = HUB - TRAY_T - .2, TRAY_UP = DECK + 34, SHUT = 96.5, ang = c => (c - 3.5) * PI / 11;
+
+function hullPanel(kind, isHull) { // open position: x across, y up, z outward, hinge pin at 0,0
+  const pos = [], nor = [], col = [], nT = 8, ls = [0, 3, 8, 16, 24, 32, 40, 46, 53, 60, 64, 68], { a, b, up } = kind, pr = R0 + a;
+  const wid = l => (R0 + l) * TANH - .15 - (l < 4 && !isHull ? .4 : 0);
+  const under = (i, l) => { const w = wid(l), x = -w + 2 * w * i / nT, y = b - THICK; let d = 0; if (isHull) { const p = -y * Math.sin(up) + (l - a) * Math.cos(up) + pr; d = Math.sqrt(p * p + w * w - x * x) - p; } return [x, y - d, l - a]; };
+  const over = (i, l) => { const w = wid(l); return [-w + 2 * w * i / nT, b, l - a]; };
+  const quad = (p, q, r, s, hex, n) => { const k = new THREE.Color(hex); if (!n) { const u = new V3(...q).sub(new V3(...p)), v = new V3(...r).sub(new V3(...p)); n = u.cross(v).normalize().toArray(); } for (const c of [p, q, r, p, r, s]) { pos.push(...c); nor.push(...n); col.push(k.r, k.g, k.b); } };
+  for (let j = 0; j < ls.length - 1; j++) { const l0 = ls[j], l1 = ls[j + 1];
+    for (let i = 0; i < nT; i++) { const chk = (l0 === 46 || l0 === 53) && ((i >> 1) + (l0 === 53)) % 2 === 0; quad(under(i, l0), under(i + 1, l0), under(i + 1, l1), under(i, l1), !isHull ? C.red : l0 === 3 || chk ? C.red : C.cream); }
+    quad(under(0, l0), under(0, l1), over(0, l1), over(0, l0), isHull ? C.cream : C.red); quad(under(nT, l1), under(nT, l0), over(nT, l0), over(nT, l1), isHull ? C.cream : C.red);
+    quad(over(0, l0), over(0, l1), over(nT, l1), over(nT, l0), C.ink); }
+  for (let i = 0; i < nT; i++) { quad(under(i, 68), under(i + 1, 68), over(i + 1, 68), over(i, 68), isHull ? C.cream : C.red); quad(under(i + 1, 0), under(i, 0), over(i, 0), over(i + 1, 0), C.cream); }
+  const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); return g;
+}
+function fin() { // hangs under a hull panel and reaches the table: a tail fin when shut, a leg when open
+  const s = new THREE.Shape(), f = -(HUB - HULL.b), z = v => v - R0 - HULL.a; s.moveTo(z(48), -.6); s.bezierCurveTo(z(47), -12, z(47), -24, z(48), f + 2); s.quadraticCurveTo(z(48.2), f, z(50), f); s.lineTo(z(60), f); s.quadraticCurveTo(z(62), f, z(63), f + 2); s.bezierCurveTo(z(68), -22, z(76), -10, z(90), -1); s.lineTo(z(48), -.6);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 2, bevelEnabled: true, bevelThickness: .7, bevelSize: .01, bevelSegments: 2, curveSegments: 14 }); g.translate(0, 0, -1); g.rotateY(-PI / 2); return g;
+}
+const slab = (r, inset, h, bev) => { const i = R0 + RW * r + inset, o = R0 + RW * (r + 1) - inset, s = new THREE.Shape(), w = v => v * TANH - inset; s.moveTo(-w(i), -i); s.lineTo(w(i), -i); s.lineTo(w(o), -o); s.lineTo(-w(o), -o); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 2 }); g.rotateX(-PI / 2); return g; }; // x across, y up, z = distance from the middle
+/* ---------- Chess pieces ---------- */
+function horse() {
+  const s = new THREE.Shape(); s.moveTo(-4.4, 0); s.lineTo(4.2, 0); s.quadraticCurveTo(2, 5, 3, 9); s.quadraticCurveTo(5, 8.4, 6.6, 9); s.quadraticCurveTo(8.6, 10.4, 7.6, 12.6); s.quadraticCurveTo(5, 16, 3.4, 18); s.lineTo(1.4, 21.6); s.lineTo(-.2, 18.4); s.quadraticCurveTo(-6.4, 16, -6.2, 8); s.quadraticCurveTo(-6, 3, -4.4, 0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 3.4, bevelEnabled: true, bevelThickness: 1.2, bevelSize: .8, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -1.7); return g;
+}
+function makePiece(side, t) {
+  const m = [], g = [], us = side === 0, main = us ? C.white : C.green, trim = us ? C.red : C.violet;
+  m.push(tint(cyl(6, 6.5, 2.2, 40), trim, { p: [0, 1.1, 0] }), tint(cyl(5.3, 5.6, .8, 40), us ? C.cream : C.ink, { p: [0, 2.5, 0] }));
+  if (t === 'N') {
+    const turn = -.45, at = { p: [0, 2.9, 0], r: [0, turn, 0] }; m.push(tint(horse(), main, at));
+    const on = (x, y, z) => new V3(x, y, z).applyAxisAngle(new V3(0, 1, 0), turn).add(new V3(0, 2.9, 0)).toArray();
+    for (let i = 0; i < 6; i++) m.push(tint(ball(2.4, 14), trim, { p: on([-6.6, -7.2, -7, -5.8, -3.8, -1][i], 4 + i * 2.9, 0), s: [1, 1, 1.35] }));
+    m.push(tint(box(10.6, 2, 6.6, .6), trim, { p: on(-1.2, 4, 0), r: [0, turn, 0] }));
+    m.push(tint(box(3, 4.6, 6.6, .8), trim, { p: on(6.9, 11, 0), r: [0, turn, 0] }));
+    for (const z of [-2.7, 2.7]) g.push(tint(ball(1.7, 14), us ? C.gold : C.black, { p: on(2.6, 14, z), s: us ? 1 : [1.25, 1.25, 1] }));
+    if (!us) for (const z of [-1.4, 1.4]) m.push(tint(cyl(.35, .35, 4, 8), main, { p: on(1.2, 21.5, z) }), tint(ball(1.1, 12), C.violet, { p: on(1.2, 23.8, z) }));
+  } else {
+    const k = t === 'P' ? .84 : 1, y = v => 2.7 + v * k, P = (a, b, c) => [a * k, y(b), c * k];
+    if (us) {
+      for (const x of [-1.9, 1.9]) m.push(tint(pill(1.55, 2.2), main, { p: P(x, 2.4, 0), s: k }), tint(pill(1.2, 3.4), main, { p: P(x * 2.2, 7.6, .4), r: [0, 0, x * .16], s: k }), tint(ball(1.4, 12), trim, { p: P(x * 2.5, 5, .7), s: k }));
+      m.push(tint(pill(3.2, 2.6), main, { p: P(0, 7.6, 0), s: k }), tint(box(4.4, 5, 2.4, .6), C.teal, { p: P(0, 8.2, -3.4), s: k }), tint(box(2.8, 1.9, 1, .3), trim, { p: P(0, 8, 3), s: k }));
+      m.push(tint(ball(4.2, 24), main, { p: P(0, 14.2, 0), s: k }), tint(new THREE.TorusGeometry(3, .6, 10, 26), trim, { p: P(0, 10.8, 0), r: [PI / 2, 0, 0], s: k }));
+      g.push(tint(ball(3.5, 24), C.gold, { p: P(0, 14.2, 1.35), s: [k, k * .82, k] }));
+    } else {
+      m.push(tint(lathe([[0, 0], [4.4, 0], [4.7, 1.6], [3.6, 5], [2.4, 8.4], [2.1, 11], [0, 11]]), main, { p: [0, y(0), 0], s: k }), tint(ball(4.9, 24), main, { p: P(0, 13.6, 0), s: [k, k * .92, k * .94] }));
+      for (const x of [-1, 1]) {
+        g.push(tint(ball(2, 18), C.black, { p: P(x * 2.1, 13.6, 3.5), r: [0, x * .45, x * -.45], s: [k * .82, k * 1.2, k * .6] }));
+        m.push(tint(pill(.9, 3.6), main, { p: P(x * 4, 6, 1), r: [0, 0, x * .5], s: k }));
+        if (t === 'P') m.push(tint(cyl(.3, .3, 3.4, 8), main, { p: P(x * 2, 18.6, 0), r: [0, 0, -x * .35], s: k }), tint(ball(1, 12), trim, { p: P(x * 2.6, 20.4, 0), s: k }));
+      }
+    }
+    const h = 20.2;
+    if (t === 'R') { m.push(tint(cyl(4.9, 4.3, 3, 36), trim, { p: [0, h + .6, 0] })); for (let i = 0; i < 6; i++) { const a = i * PI / 3; m.push(tint(box(2.5, 2.4, 1.7, .25), trim, { p: [Math.sin(a) * 4, h + 3, Math.cos(a) * 4], r: [0, a, 0] })); } }
+    if (t === 'B') { m.push(tint(lathe([[0, 0], [3.5, 0], [4.1, 2], [3.6, 5], [1.8, 8.2], [0, 9.4]]), trim, { p: [0, h - .8, 0] }), tint(ball(1.25, 14), C.gold, { p: [0, h + 9.4, 0] }), tint(box(1, 5.4, 3, .2), C.cream, { p: [1.3, h + 4.4, 2.6], r: [-.3, 0, -.6] })); }
+    if (t === 'Q') { m.push(tint(lathe([[0, 0], [3.4, 0], [3.7, 1.4], [5.2, 5], [4.4, 5], [2.6, 2.4], [0, 2.4]]), trim, { p: [0, h - .8, 0] }), tint(ball(1.9, 16), C.gold, { p: [0, h + 4, 0] })); for (let i = 0; i < 7; i++) { const a = i * PI / 3.5; m.push(tint(ball(1.1, 12), C.gold, { p: [Math.sin(a) * 4.8, h + 4.9, Math.cos(a) * 4.8] })); } }
+    if (t === 'K') { m.push(tint(lathe([[0, 0], [3.6, 0], [4.8, 4], [3.6, 5.2], [0, 5.8]]), trim, { p: [0, h - .8, 0] }), tint(cyl(4.05, 3.8, 1.1, 32), C.gold, { p: [0, h, 0] }), tint(box(1.7, 6.6, 1.5, .3), C.gold, { p: [0, h + 7.6, 0] }), tint(box(5, 1.7, 1.5, .3), C.gold, { p: [0, h + 8.2, 0] })); }
+  }
+  return [mergeGeometries(m), mergeGeometries(g)];
+}
+
+/* ---------- Scene ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+catch { $('load').textContent = 'This browser can’t show 3D, so here’s how it works in words.'; document.documentElement.classList.add('flat'); $('hplay').hidden = $('go1').hidden = $('les').hidden = true; document.querySelector('.box').hidden = document.querySelector('.sl').hidden = true; }
+if (renderer) {
+const cv = renderer.domElement; cv.tabIndex = 0; cv.setAttribute('aria-label', '3D model of the rocket chess set. Drag sideways to turn it.');
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 50, 4000), rig = new THREE.Group(); scene.add(rig);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
+const sun = new THREE.DirectionalLight('#fff0d8', 2.5); sun.position.set(-190, 400, 230); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.normalBias = .6; sun.shadow.bias = -.0004;
+Object.assign(sun.shadow.camera, { left: -270, right: 270, top: 300, bottom: -270, near: 50, far: 950 }); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(900, 48), new THREE.ShadowMaterial({ color: '#0b3a44', opacity: .3 })); floor.rotation.x = -PI / 2; floor.receiveShadow = true; scene.add(floor);
+const part = (o, n) => { o.traverse(m => m.userData.part = n); return o; }, two = matte.clone(); two.side = THREE.DoubleSide;
+
+const slots = [...Array(16)].map((_, i) => [(i % 4 - 1.5) * 17, ((i >> 2) - 1.5) * 17]), FOOT = 6.9; // one pocket for each piece's foot
+const dimpled = (r, depth, hex) => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, PI * 2); for (const [x, z] of slots) { const h = new THREE.Path(); h.absarc(x, -z, FOOT, 0, PI * 2, true); s.holes.push(h); } return tint(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 40 }), hex, { r: [-PI / 2, 0, 0], p: [0, -depth, 0] }); };
+const base = part(meshOf([ // an engine bell with a deep hole for the tray's post
+  tint(lathe([[0, 0], [43, 0], [44, 1.2], [43.4, 3], [36, 9], [27, 17], [25, 23], [29, 27], [41, 31], [44.4, 33], [44.4, DECK - POCKET], [0, DECK - POCKET]], 72), C.teal),
+  tint(new THREE.TorusGeometry(25.8, 2, 12, 64), C.gold, { p: [0, 22, 0], r: [PI / 2, 0, 0] }), tint(new THREE.TorusGeometry(43.4, .9, 10, 72), C.gold, { p: [0, 2, 0], r: [PI / 2, 0, 0] }),
+  dimpled(44.4, POCKET, C.ink).translate(0, DECK, 0)]), 'base'); rig.add(base);
+const pins = part(meshOf([...Array(22)].map((_, c) => { const k = c % 2 ? INNER : HULL, r = R0 + k.a; return tint(cyl(.9, .9, 2 * r * TANH - 1, 10), C.gold, { r: [0, ang(c), PI / 2, 'YXZ'], p: [Math.sin(ang(c)) * r, HUB - k.b, Math.cos(ang(c)) * r] }); }), shiny), 'pins'); rig.add(pins);
+const spokes = []; for (let c = 0; c < 22; c++) { // crossing lines, drawn on top and carried down through the pockets
+  const sx = Math.sin(ang(c)), sz = Math.cos(ang(c)), hex = c % 11 < 8 ? C.cream : C.teal, cuts = [];
+  for (const [x, z] of slots) { const d = x * sx + z * sz, off = Math.abs(x * sz - z * sx); if (off < FOOT && d > 0) { const h = Math.sqrt(FOOT * FOOT - off * off); cuts.push([d - h, d + h]); } }
+  cuts.sort((p, q) => p[0] - q[0]); let at = 4.5; const seg1 = (p, q, y) => { if (q - p > .4) spokes.push(tint(new THREE.BoxGeometry(.9, .24, q - p), hex, { r: [0, ang(c), 0], p: [sx * (p + q) / 2, y, sz * (p + q) / 2] })); };
+  for (const [p, q] of cuts) { seg1(at, p, .1); seg1(Math.max(at, p), Math.min(q, 42.8), .1 - POCKET); at = Math.max(at, q); } seg1(at, 43, .1); }
+const tray = part(meshOf([dimpled(44.6, POCKET, C.ink), tint(cyl(44.6, 44.6, TRAY_T - POCKET, 66), C.ink, { p: [0, -(TRAY_T + POCKET) / 2, 0] }), tint(new THREE.RingGeometry(43.2, 44.6, 66), C.gold, { p: [0, .08, 0], r: [-PI / 2, 0, 0] }), ...spokes, tint(cyl(4.6, 4.6, .8, 40), C.sun, { p: [0, .2, 0] }), tint(cyl(4, 4, 34 - TRAY_T, 24), C.teal, { p: [0, -(34 + TRAY_T) / 2, 0] })]), 'tray'); rig.add(tray);
+const noseR = y => 69 * (1 - (Math.max(0, y - 3) / 124) ** 2) ** .8, run = (a, b, n) => [...Array(n + 1)].map((_, i) => { const y = mix(a, b, i / n); return [y >= b && b > 120 ? 0 : noseR(y), y]; });
+const windows = [0, 1, 2, 3, 4].flatMap(i => { const a = i * PI / 2.5, y = 27, d = noseR(y), o = { r: [-.16, a, 0, 'YXZ'], p: [Math.sin(a) * (d + .4), y, Math.cos(a) * (d + .4)] }; return [tint(new THREE.TorusGeometry(11, 2.2, 14, 44), C.gold, o), tint(ball(11, 30), '#1b4a63', { ...o, p: [Math.sin(a) * (d - 1), y, Math.cos(a) * (d - 1)], s: [1, 1, .34] })]; });
+const nose = new THREE.Group(); nose.add(meshOf([tint(lathe(run(3, 52, 14), 88), C.cream), tint(lathe(run(52, 127, 26), 88), C.red), tint(lathe([[66.6, -6], [70.4, -6], [71, -5.4], [71, 2.4], [70.4, 3], [0, 3]], 88), C.red), tint(new THREE.TorusGeometry(noseR(52) + .1, 1.6, 10, 88), C.gold, { r: [PI / 2, 0, 0], p: [0, 52, 0] }), tint(cyl(1.6, 2.6, 12, 16), C.gold, { p: [0, 128, 0] }), tint(ball(4.6, 28), C.gold, { p: [0, 135, 0] })]), meshOf(windows, shiny)); part(nose, 'nose');
+const LATCH = [0, 6, 12, 18], disc = () => new THREE.CylinderGeometry(2.5, 2.5, 2, 28), inNose = part(meshOf(LATCH.map(c => tint(disc(), '#c9d2d6', { r: [PI / 2, ang(c), 0, 'YXZ'], p: [Math.sin(ang(c)) * 68, -3.2, Math.cos(ang(c)) * 68] })), shiny), 'magnets'); nose.add(inNose); /* sealed in the lip, facing four hull panels */ rig.add(nose);
+
+const halos = [], halo = (o, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(5.5, 20, 14), new THREE.MeshBasicMaterial({ color: '#cf2f1b', transparent: true, opacity: .55, depthTest: false, toneMapped: false })); m.position.set(x, y, z); m.visible = false; halos.push(m); o.add(m); };
+for (const c of LATCH) halo(nose, Math.sin(ang(c)) * 68, -3.2, Math.cos(ang(c)) * 68);
+const panels = [], hullG = hullPanel(HULL, true), innG = hullPanel(INNER, false), finG = tint(fin(), C.red);
+for (let c = 0; c < 22; c++) {
+  const k = c % 2 ? INNER : HULL, turn = new THREE.Group(), hinge = new THREE.Group(), body = new THREE.Group(); turn.rotation.y = ang(c); hinge.position.set(0, HUB - k.b, R0 + k.a);
+  const shell = new THREE.Mesh(k === HULL ? hullG : innG, two); shell.castShadow = shell.receiveShadow = true; shell.userData.mat = two; body.add(shell);
+  if (k === HULL) { body.add(meshOf([finG.clone()])); }
+  part(body, k === HULL ? 'hull' : 'inner'); const list = [], open = [];
+  for (let r = 0; r < 4; r++) { const q = r * 22 + c, on = RT.on(q), at = { p: [0, k.b - 1.2, -R0 - k.a] }; (on ? list : open).push(tint(slab(r, .55, 1.0, .25), on ? (RT.dark(q) ? C.teal : C.cream) : '#1b4852', at)); }
+  const tiles = part(meshOf(list), 'tiles'); body.add(tiles); if (open.length) body.add(part(meshOf(open), k === HULL ? 'hull' : 'inner'));
+  if (LATCH.includes(c)) body.add(part(meshOf([tint(disc(), '#c9d2d6', { p: [0, -1.4, 64.9 - k.a] })], shiny), 'magnets')), halo(body, 0, -1.4, 64.9 - k.a);
+  hinge.add(body); turn.add(hinge); rig.add(turn); panels.push({ turn, hinge, body, tiles, k, c });
+}
+const spot = q => { const a = ang(q % 22), d = R0 + RW * ((q / 22 | 0) + .5); return { x: Math.sin(a) * d, z: Math.cos(a) * d, a }; };
+
+const geos = {}; for (const s of [0, 1]) for (const t of 'KQRBNP') geos[s + t] = makePiece(s, t);
+const men = RT.men.map((m, id) => {
+  const g = new THREE.Group(), [a, b] = geos[m.side + m.type]; for (const [q, mat] of [[a, matte], [b, shiny]]) { const h = new THREE.Mesh(q, mat); h.castShadow = h.receiveShadow = true; h.userData = { mat, id, part: m.side ? 'aliens' : 'astronauts' }; g.add(h); }
+  rig.add(g); const p = spot(m.home); return { g, ...m, id, sq: m.home, home: p, ring: RT.ring(m.home), now: { x: p.x, y: TOP, z: p.z } };
+});
+for (const s of [0, 1]) { const free = slots.slice(); men.filter(m => m.side === s).sort((a, b) => b.ring - a.ring).forEach(m => { let k = 0, best = -1e9; free.forEach((f, i) => { const v = f[0] * Math.sin(m.home.a) + f[1] * Math.cos(m.home.a); if (v > best) { best = v; k = i; } }); m.src = free.splice(k, 1)[0]; }); }
+const setType = (m, t) => geos[m.side + t].forEach((g, i) => m.g.children[i].geometry = g);
+// Captured pieces wait on the dark decks at the sides, where the board has no spaces
+const deck = [0, 1].map(s => [[86, 5], [98.5, 6], [110, 6]].flatMap(([r, n]) => [...Array(n)].map((_, i) => { const a = ang(s ? 9 : 20) + (i - (n - 1) / 2) * 13.6 / r; return [Math.sin(a) * r, Math.cos(a) * r]; })));
+
+/* ---------- The Classic: eight strips that unroll into a square board. Sizes in millimetres ---------- */
+const SQ = 21, CA = SQ / 2 / Math.tan(PI / 8), CR = 30, PIN = 2.4, CL = 168, CMID = SQ / 2 / Math.sin(PI / 8), CTOP = CR - CA + PIN + .5, LIFT = 22, FLOOR = 36, CREW = 16.3; // PIN: how far the hinge pins sit below the board face
+const roundKit = rig.children.filter(o => !men.some(m => m.g === o)), kit = new THREE.Group(); rig.add(kit); kit.visible = false;
+function strip(i) {
+  const pos = [], nor = [], col = [], n = 8, lim = PI / 8 - .012, ys = [0, 4, 10, 16, 22, 34, 48, 64, 84, 104, 124, 138, 145, 152, 159, 168];
+  const out = (k, y) => { const t = -lim + 2 * lim * k / n; return [CR * Math.sin(t), CA - CR * Math.cos(t), y - CL / 2]; }, inn = (k, y) => [(CA - PIN) * Math.tan(-lim + 2 * lim * k / n), PIN, y - CL / 2];
+  const quad = (a, b, c, d, hex) => { const m = new V3(...b).sub(new V3(...a)).cross(new V3(...c).sub(new V3(...a))).normalize(), h = new THREE.Color(hex); for (const p of [a, b, c, a, c, d]) { pos.push(...p); nor.push(m.x, m.y, m.z); col.push(h.r, h.g, h.b); } };
+  for (let j = 0; j < ys.length - 1; j++) { const a = ys[j], b = ys[j + 1];
+    for (let k = 0; k < n; k++) { const chk = (a === 145 || a === 152) && ((k >> 1) + (a === 152)) % 2 === 0; quad(out(k, a), out(k + 1, a), out(k + 1, b), out(k, b), chk || a === 10 || a === 16 ? C.red : C.cream); }
+    quad(out(0, a), out(0, b), inn(0, b), inn(0, a), C.cream); quad(out(n, b), out(n, a), inn(n, a), inn(n, b), C.cream); quad(inn(0, a), inn(0, b), inn(n, b), inn(n, a), C.cream); }
+  for (const y of [0, CL]) for (let k = 0; k < n; k++) quad(out(k, y), out(k + 1, y), inn(k + 1, y), inn(k, y), C.cream);
+  const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
+  const h = new THREE.Mesh(g, two), o = new THREE.Group(); h.castShadow = h.receiveShadow = true; h.userData.mat = two; o.add(h);
+  o.add(meshOf([...Array(8)].flatMap((_, k) => [...((i + k) % 2 ? [] : [tint(new RoundedBoxGeometry(15.4, 1, 15.4, 2, .4), C.teal, { p: [0, PIN, (3.5 - k) * SQ] })]), ...(k ? [tint(new THREE.BoxGeometry(18.4, .2, .5), '#cdb98f', { p: [0, PIN, (4 - k) * SQ] })] : [])]))); // dark squares are thin inset tiles
+  if (i % 2 === 0) o.add(meshOf([54, 100].flatMap(y => [tint(new THREE.TorusGeometry(7.2, 1.6, 12, 36), C.gold, { p: [0, CA - CR, y - CL / 2], r: [PI / 2, 0, 0] }), tint(ball(7.2, 24), '#1b4a63', { p: [0, CA - CR + .9, y - CL / 2], s: [1, .3, 1] })]), shiny));
+  return o;
+}
+const strips = [...Array(8)].map((_, i) => strip(i)), roll = new THREE.Group(); strips.forEach(o => roll.add(o)); kit.add(roll);
+function unroll(u) { const b = PI / 4 * (1 - u); for (const sd of [-1, 1]) { let x = 0, y = 0; for (let k = 0; k < 4; k++) { const f = (k + .5) * b, cx = Math.cos(f), cy = Math.sin(f), o = strips[sd > 0 ? 4 + k : 3 - k]; o.position.set(sd * (x + SQ / 2 * cx), y + SQ / 2 * cy, 0); o.rotation.z = sd * f; x += SQ * cx; y += SQ * cy; } } }
+const cnR = y => 33 * (1 - (Math.max(0, y - 3) / 74) ** 2) ** .8, cnP = [...Array(31)].map((_, i) => { const y = 3 + 74 * i / 30; return [i === 30 ? 0 : cnR(y), y]; });
+const cNose = meshOf([tint(lathe(cnP, 72), C.red), tint(lathe([[32.3, -9], [34.6, -9], [35, -8.4], [35, 2.4], [34.4, 3], [0, 3]], 72), C.cream), tint(new THREE.TorusGeometry(34.9, .8, 8, 72), C.gold, { r: [PI / 2, 0, 0], p: [0, -4, 0] }), tint(cyl(1.3, 2, 9, 14), C.gold, { p: [0, 79, 0] }), tint(ball(3.6, 24), C.gold, { p: [0, 84, 0] })]); cNose.scale.set(34 / 35, .965, 34 / 35); kit.add(cNose);
+const cEng = new THREE.Group(); { const f = new THREE.Shape(); f.moveTo(31.5, 34); f.bezierCurveTo(46, 30, 60, 14, 62, -14); f.quadraticCurveTo(62, -20, 58, -20); f.lineTo(54, -20); f.bezierCurveTo(52, -6, 44, 2, 31.5, 3); f.closePath(); const g = new THREE.ExtrudeGeometry(f, { depth: 3, bevelEnabled: true, bevelThickness: 1, bevelSize: .8, bevelSegments: 3, curveSegments: 18 }); g.translate(0, 0, -1.5);
+  cEng.add(meshOf([tint(lathe([[0, 0], [32.5, 0], [34.5, 1], [35, 3], [35, 12], [32.3, 12.4], [32.3, 0]], 72), C.red), tint(lathe([[24, -18], [25, -17], [19, -9], [20, -4], [31, 0], [0, 0]], 64), C.teal), tint(new THREE.TorusGeometry(24, 1, 8, 64), C.gold, { r: [PI / 2, 0, 0], p: [0, -17.4, 0] }), ...[0, 1, 2, 3].map(i => tint(g, C.red, { r: [0, PI / 4 + i * PI / 2, 0] })), tint(cyl(2.6, 2.6, 150, 18), C.gold, { p: [0, 75, 0] }), tint(ball(4, 20), C.gold, { p: [0, 151, 0] }), ...[0, 1, 2, 3].map(k => tint(cyl(22.6, 22.6, 2, 8), k % 2 ? C.cream : C.teal, { p: [0, 1.6 + k * FLOOR, 0] }))])); cEng.children[0].scale.set(34 / 35, 1, 34 / 35); } kit.add(cEng);
+const cSpot = q => { const f = q % 22 % 11, far = q % 22 > 10, r = q / 22 | 0, row = far ? r + 4 : 3 - r; return { x: (f - 3.5) * SQ, z: (3.5 - row) * SQ, a: 0 }; };
+men.forEach((m, i) => { const k = i % 16, a = (k % 8) * PI / 4 + PI / 8, lvl = m.side * 2 + (k > 7 ? 1 : 0); m.cSrc = [Math.sin(a) * CREW, 2.6 + lvl * FLOOR, Math.cos(a) * CREW]; m.cHome = cSpot(m.sq); });
+const cDeck = [0, 1].map(s => [...Array(16)].map((_, i) => [(i % 8 - 3.5) * 16, (s ? 1 : -1) * (CL / 2 + 13 + (i >> 3) * 15)])); // beside whoever captured them
+let square = false, E = RT; const topY = () => square ? CTOP : TOP, at3 = q => square ? cSpot(q) : spot(q);
+
+/* ---------- Highlights ---------- */
+const flat = (g, c, o) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false })); m.visible = false; rig.add(m); return m; };
+const cSqG = new THREE.BoxGeometry(SQ - 1.2, .4, SQ - 1), cover = [0, 1, 2, 3].map(r => slab(r, .5, .3, 0)), glows = [{}, {}]; let glow = glows[0]; for (let q = 0; q < 88; q++) if (RT.on(q)) { const m = flat(cover[RT.ring(q)], C.sun, .9); m.rotation.y = ang(q % 22); m.position.y = TOP + .1; glows[0][q] = m; }
+for (let q = 0; q < 88; q++) if (RC.on(q)) { const m = flat(cover[0], C.sun, .9); m.geometry = cSqG; const p = cSpot(q); m.position.set(p.x, CTOP + .1, p.z); glows[1][q] = m; }
+const dots = [...Array(56)].map(() => flat(new THREE.CylinderGeometry(3.9, 3.9, .9, 24), '#cf2f1b', 1)), rings = [...Array(14)].map(() => flat(new THREE.TorusGeometry(7.4, 1.1, 10, 36).rotateX(PI / 2), '#cf2f1b', 1)), curM = flat(new THREE.TorusGeometry(8.6, .9, 8, 4).rotateX(PI / 2).rotateY(PI / 4), C.ink, 1);
+const lay = (m, q, y) => { m.visible = q >= 0; if (q >= 0) { const p = at3(q); m.position.set(p.x, topY() + y, p.z); m.rotation.y = p.a; } };
+
+/* ---------- The opening sequence, as one function of t (0 closed, 1 ready to play) ---------- */
+const st = { z: 0, zwant: 0, t: 0, want: 0, cwant: 0, e: 0, ewant: 0, spin: 0, spinWant: 0, game: 0, mode: 'story', shiftX: 0, shiftY: 0 };
+function pose() {
+  if (square) return poseSquare(); const { t, e, game } = st, up = 22 * e;
+nose.position.set(0, SHUT + 66 * seg(t, .08, .22) + 900 * seg(t, .23, .42) + up + 70 * e, 0); nose.visible = t < .42;
+  for (const p of panels) { const w = Math.abs((p.c + 14.5) % 22 - 11) / 11, h = p.k === HULL, a = h ? .27 + .025 * (1 - w) : .47 + .025 * (1 - w);
+    p.hinge.rotation.x = -p.k.up * (1 - seg(t, a, a + (h ? .16 : .13))); p.turn.position.y = up; p.hinge.position.z = R0 + p.k.a + (h ? 78 : 30) * e; p.tiles.position.y = 13 * e; }
+  pins.position.y = up * .5; pins.scale.set(1 + .3 * e, 1, 1 + .3 * e);
+  tray.position.y = mix(TRAY_UP, HUB + .1, seg(t, .79, .88)) + up + 20 * e;
+  for (const m of men) {
+    const w = (3 - m.ring) * .02, k = m.side ? seg(t, .62 + w, .74 + w) : seg(t, .67 + w, .79 + w), y0 = (m.side ? TRAY_UP : DECK) - POCKET;
+    const x = mix(m.src[0], m.home.x, k), z = mix(m.src[1], m.home.z, k), y = mix(y0, TOP, k) + (m.side ? 24 : 3) * Math.sin(PI * k) + up + (m.side ? 26 * e : 0);
+    m.g.position.set(mix(x, m.now.x, game), mix(y, m.now.y, game), mix(z, m.now.z, game)); m.g.rotation.y = m.side ? PI : 0; m.g.visible = !(m.gone && game > .5);
+  }
+  rig.rotation.y = st.spin;
+}
+
+function poseSquare() { // nose off, hull lifts away, tips over, unrolls, then the crew sets up
+  const { t, game } = st, n = seg(t, .02, .2), lift = seg(t, .1, .27), over = seg(t, .27, .44), u = seg(t, .43, .62), back = seg(t, .24, .44), gone = 420 * game;
+  cNose.position.set(mix(0, -62, seg(t, .08, .26)), mix(LIFT + CL, 9, seg(t, .1, .3)) + 80 * Math.sin(PI * n), mix(0, -178, seg(t, .06, .24)) - gone); cEng.position.set(56 * back, LIFT, -168 * back - gone); cNose.visible = cEng.visible = game < .999;
+  unroll(u); const tilt = PI / 2 * (1 - over), cy = mix(LIFT + CL / 2 + 182 * lift, CR, over), oy = CMID; roll.rotation.x = -tilt; roll.position.set(0, cy - oy * Math.cos(tilt) + (CMID - CA) * u, oy * Math.sin(tilt)); // the hull turns about its own middle
+  for (const m of men) { const w = (3 - m.ring) * .025 + (m.id % 16 % 8) * .006, k = seg(t, .62 + w, .82 + w), a = m.cSrc;
+    const x = mix(cEng.position.x + a[0], m.cHome.x, k), z = mix(cEng.position.z + gone + a[2], m.cHome.z, k), y = mix(LIFT + a[1], CTOP, k) + 46 * Math.sin(PI * k);
+    m.g.position.set(mix(x, m.now.x, game), mix(y, m.now.y, game), mix(z, m.now.z, game)); m.g.rotation.y = m.side ? PI : 0; m.g.visible = true; }
+  rig.rotation.y = st.spin;
+}
+function useBoard(sq) { if (square === sq) return; square = sq; E = sq ? RC : RT; for (const q in glow) glow[q].visible = false; glow = glows[+sq]; plane.constant = -topY(); kit.visible = sq; for (const o of roundKit) o.visible = !sq; for (const m of men) { m.g.scale.set(sq ? 12 / 13 : 1, 1, sq ? 12 / 13 : 1); m.gone = false; const p = at3(m.sq); gsap.killTweensOf(m.now); Object.assign(m.now, { x: p.x, y: topY(), z: p.z }); } }
+
+/* ---------- Camera ---------- */
+CameraControls.install({ THREE }); const cc = new CameraControls(cam); cc.smoothTime = calm ? .01 : .55; cc.draggingSmoothTime = .08; cc.minPolarAngle = 0; cc.maxPolarAngle = 1.36; cc.mouseButtons.right = cc.touches.three = CameraControls.ACTION.NONE; cc.touches.two = CameraControls.ACTION.TOUCH_DOLLY_ROTATE;
+let W = 1, H = 1; const RAD = PI / 180, T = Math.tan(12 * RAD);
+// t, width and height to fit, look-at height, tilt from vertical, compass angle
+const KEYS = [[0, 178, 246, 114, 80, 8], [.22, 186, 312, 146, 78, -4], [.38, 246, 250, 70, 68, -14], [.54, 252, 226, 40, 56, -8], [.76, 246, 214, 34, 50, 8], [1, 240, 206, 32, 42, 14]];
+function keyed(t, K = KEYS) { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = seg(t, a[0], b[0]); return a.map((v, j) => mix(v, b[j], u)); }
+const CLOSE = [98, 74, 58, 64, -20, 74], CLOSEW = [124, 96, 48, 64, -12, 62]; // the last shot: width, height, look-at height, tilt, angle, and how far toward the astronauts
+function frame(w, h, y, pol, az, fw, fh, smooth, tz = 0) { const d = Math.max(h / 2 / T / fh, w / 2 / T / (W / H) / fw) + 40, p = pol * RAD, a = az * RAD; cc.setLookAt(Math.sin(p) * Math.sin(a) * d, y + Math.cos(p) * d, tz + Math.sin(p) * Math.cos(a) * d, 0, y, tz, smooth); }
+const CKEYS = [[0, 140, 284, 138, 80, 14], [.1, 170, 390, 192, 79, 11], [.22, 230, 410, 196, 77, 7], [.36, 260, 360, 150, 70, 0], [.5, 270, 330, 100, 62, -10], [.7, 258, 330, 88, 54, -4], [1, 246, 340, 80, 50, 10]];
+let top = false, soft = 0;
+function aim(smooth) {
+  const wide = W >= 900;
+  if (st.mode === 'story') { let [, w, h, y, p, a] = keyed(st.t); const z = seg(st.z, 0, 1), C2 = wide ? CLOSEW : CLOSE; w *= (C2[0] / w) ** z; h *= (C2[1] / h) ** z; y = mix(y, C2[2], z); p = mix(p, C2[3], z); a = mix(a, C2[4], z); st.sx = wide ? mix(.18, .2, z) : 0; st.sy = wide ? -.05 * st.t : mix(.155, .13, seg(st.t, 0, .2)); frame(w, h, y, p, a, wide ? .6 : .95, wide ? mix(.86, .74, st.t) : mix(.53, .58, seg(st.t, 0, .2)), smooth, C2[5] * z); }
+  if (st.mode === 'parts') { st.sx = st.sy = 0; frame(mix(178, 330, st.e), mix(246, 390, st.e), mix(114, 152, st.e), 70, 14, .96, .94, smooth); }
+  if (st.mode === 'classic') { const [, w, h, y, p, a] = keyed(st.t, CKEYS); st.sx = st.sy = 0; frame(w, h, y, p, a, .96, .94, smooth); }
+  if (st.mode === 'play' && square) { st.sx = 0; st.sy = W < 700 ? .02 : .01; frame(178, top ? 214 : 196, 8, top ? 1 : 36, 0, .97, H < 700 ? .72 : .78, smooth); } else if (st.mode === 'play') { st.sx = 0; st.sy = W < 700 ? .03 : .02; frame(232, 232, 34, top ? 1 : 38, 0, .98, H < 700 ? .72 : .78, smooth); }
+}
+const host = id => { $(id).append(cv); size(); };
+function size() { const p = cv.parentElement; if (!p) return; const w = p.clientWidth, h = p.clientHeight; if (!w || !h) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; aim(false); st.shiftX = st.sx; st.shiftY = st.sy; touch(); }
+const roStage = new ResizeObserver(size); for (const i of ['h-story', 'h-parts', 'h-classic', 'h-play']) roStage.observe($(i));
+
+/* ---------- Draw loop: only draws when something is moving ---------- */
+let need = 3, last = performance.now(); const touch = (n = 2) => need = Math.max(need, typeof n === 'number' ? n : 2);
+const near = (k, goal, dt, rate) => { const d = goal - st[k]; if (Math.abs(d) < 1e-4) { if (d) { st[k] = goal; touch(); } return; } st[k] += d * (calm ? 1 : 1 - Math.exp(-dt * rate)); touch(); };
+function tick(now) {
+  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (st.mode !== 'play') near('t', st.mode === 'parts' ? 0 : st.mode === 'classic' ? st.cwant : st.want, dt, st.mode === 'parts' ? 60 : 5);
+  if (st.mode !== 'play') near('z', st.mode === 'story' ? st.zwant : 0, dt, 5);
+  near('e', st.mode === 'parts' ? st.ewant : 0, dt, st.mode === 'parts' ? 6 : 60); near('spin', st.spinWant, dt, 9);
+  if (st.mode !== 'play') { near('game', 0, dt, 5); if (need > 0) aim(soft > now); if (soft > now) touch(); }
+  near('shiftX', st.sx, dt, 4); near('shiftY', st.sy, dt, 4);
+  if (cc.update(dt)) touch();
+  if (need-- <= 0) { need = 0; return; }
+  cam.setViewOffset(W, H, -st.shiftX * W, st.shiftY * H, W, H); pose(); renderer.render(scene, cam);
+}
+
+/* ---------- Scroll story ---------- */
+const story = $('story'), caps = [...document.querySelectorAll('.cap')], marks = [.07, .285, .44, .61, .87];
+function scrolled() {
+  const r = story.getBoundingClientRect(), h = story.offsetHeight - innerHeight, p = clamp(-r.top / h); st.want = clamp(p * 1.342); st.zwant = clamp((p * 1.342 - 1.02) / .27); // the board is set, then the camera glides in
+  const n = marks.filter(m => st.want > m).length; document.querySelector('header').classList.toggle('solid', r.bottom < innerHeight - 40 || st.zwant > .25); caps.at(-1).classList.toggle('card', st.zwant > .12); caps.forEach((c, i) => c.classList.toggle('on', i === n)); touch();
+}
+addEventListener('scroll', scrolled, { passive: true }); addEventListener('resize', scrolled);
+const toMode = (m, h) => { if (st.mode === m || st.mode === 'play') return; st.mode = m; st.spinWant = st.spin = 0; useBoard(m === 'classic'); st.game = 0; for (const p of men) setType(p, p.type); if (m === 'classic') { ghostAll(''); st.e = 0; st.t = st.cwant; } else if (m === 'parts') { st.t = 0; st.game = 0; } else { ghostAll(''); st.t = st.want; } host(h); };
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) toMode({ 'h-parts': 'parts', 'h-classic': 'classic' }[e.target.id] || 'story', e.target.id); }), { rootMargin: '80px' }); for (const i of ['h-story', 'h-parts', 'h-classic']) io.observe($(i));
+/* The Classic opens by itself the first time you reach it, then the slider is yours */
+let cAuto = null; const cSet = v => { st.cwant = v; $('cu').value = v * 100; touch(); };
+const cGlide = to => { cAuto?.kill(); const o = { v: st.cwant }; if (calm) return cSet(to); cAuto = gsap.to(o, { v: to, duration: 1 + 8 * Math.abs(to - o.v), ease: 'sine.inOut', onUpdate: () => cSet(o.v) }); $('cgo').textContent = to ? 'Close it' : 'Open it'; };
+$('cu').oninput = e => { cAuto?.kill(); st.cwant = e.target.value / 100; $('cgo').textContent = st.cwant > .5 ? 'Close it' : 'Open it'; touch(); }; $('cgo').onclick = () => cGlide($('cgo').textContent === 'Open it' ? 1 : 0);
+const cSee = new IntersectionObserver(es => { if (es[0].isIntersecting && !cAuto && st.cwant === 0) { cSee.disconnect(); setTimeout(() => st.cwant === 0 && cGlide(1), calm ? 0 : 900); } }, { threshold: .6 }); cSee.observe($('h-classic'));
+$('open1').onclick = () => { const o = { y: scrollY }, end = story.offsetTop + story.offsetHeight - innerHeight; if (calm) return scrollTo(0, end); const tw = gsap.to(o, { y: end, duration: 14, ease: 'sine.inOut', onUpdate: () => scrollTo(0, o.y) }); for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => tw.kill(), { once: true, passive: true }); };
+
+/* Drag sideways to turn the model (vertical swipes still scroll the page) */
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, s: st.spinWant, t: performance.now(), id: e.pointerId, multi: drag && drag.id !== e.pointerId }; if (st.mode !== 'play') cv.style.cursor = 'grabbing'; });
+addEventListener('pointermove', e => { if (drag && st.mode !== 'play') { st.spinWant = drag.s + (e.clientX - drag.x) * .009; touch(); } });
+addEventListener('pointerup', e => { if (drag && st.mode === 'play' && !drag.multi && e.target === cv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9 && performance.now() - drag.t < 500) tap(e); drag = null; cv.style.cursor = ''; });
+addEventListener('pointercancel', () => { drag = null; cv.style.cursor = ''; });
+
+/* ---------- Parts list ---------- */
+const PARTS = [['nose', 'Nose cone', 1, '142 × 142 × 146 mm. Its lip locks the hull shut'], ['magnets', 'Magnet', 8, '5 × 2 mm disc. Four in the nose, four in the hull, all sealed in'], ['hull', 'Hull panel', 11, '33 × 68 × 38 mm. The tail fin becomes a leg'], ['inner', 'Inner panel', 11, '33 × 68 × 5 mm. Drops into the gap between two hull panels'], ['tiles', 'Board space', 76, 'Four sizes, 14 to 32 mm wide. 38 cream and 38 teal'], ['tray', 'Middle tray', 1, '89 × 89 × 34 mm. A pocket for each alien, and lines that show where columns cross'], ['base', 'Engine bell', 1, '89 × 89 × 35 mm. Holds every hinge, with a pocket for each astronaut'], ['pins', 'Hinge pin', 22, 'Cut from 1.75 mm filament, so there’s nothing to buy'], ['astronauts', 'Astronauts', 16, '13 mm base, up to 31 mm tall'], ['aliens', 'Aliens', 16, '13 mm base, up to 31 mm tall']];
+let picked = '';
+function ghostAll(n) { picked = n; for (const m of halos) m.visible = n === 'magnets'; rig.traverse(m => { if (m.userData.mat) { const off = n && m.userData.part !== n; m.material = off ? ghost : m.userData.mat; m.castShadow = !off; } }); for (const b of $('plist').children) b.setAttribute('aria-pressed', b.dataset.n === n); touch(); }
+$('plist').innerHTML = PARTS.map(([n, name, q, d]) => `<button data-n="${n}" aria-pressed="false"><b>${name}</b><b>×${q}</b><span>${d}</span></button>`).join('');
+$('plist').onclick = e => { const b = e.target.closest('button'); if (b) ghostAll(picked === b.dataset.n ? '' : b.dataset.n); };
+$('ex').oninput = e => { st.ewant = e.target.value / 100; touch(); }; st.ewant = $('ex').value / 100;
+
+/* ---------- Lessons ---------- */
+const Q = (r, c) => r * 22 + c;
+const LESSONS = [
+  { name: 'Go around', tip: 'A rook on an open ring', say: 'Your own pawn blocks the short way. Take the alien with your rook by going around the other way.', put: { 0: Q(1, 4), 14: Q(1, 6), 16: Q(1, 9) }, take: 16 },
+  { name: 'Go across', tip: 'Columns carry on', say: 'Your rook’s column doesn’t stop at the middle. Send it straight across to take the alien.', put: { 0: Q(2, 4), 28: Q(2, 15) }, take: 28 },
+  { name: 'Curve with a bishop', tip: 'Diagonals keep turning', say: 'The bishop’s diagonal curves in, crosses the middle and keeps turning the same way. Find the alien at the end of it.', put: { 2: Q(2, 2), 27: Q(1, 17) }, take: 27 },
+  { name: 'Hop the middle', tip: 'A knight beside the center', say: 'Two in and one over. Near the middle, that lands on the far side. Take the alien.', put: { 1: Q(0, 3), 27: Q(1, 15) }, take: 27 },
+  { name: 'Walk a pawn home', tip: 'Promotion is on the far side', say: 'Step across the middle, then keep going out to the far back row. It takes four moves.', put: { 12: Q(0, 4) }, promo: 12 },
+  { name: 'Deliver checkmate', tip: 'Put it together', say: 'The alien king is stuck behind his own pawns. End the game in one move.', put: { 0: Q(2, 2), 4: Q(3, 4), 20: Q(3, 15), 27: Q(2, 14), 28: Q(2, 15), 29: Q(2, 16) }, mate: true }];
+const setUp = L => { const S = RT.start(); S.b.fill(-1); for (const i in L.put) S.b[L.put[i]] = +i; S.moved.fill(1); return S; };
+let done = []; try { done = JSON.parse(localStorage.getItem('round-trip-lessons')) || []; } catch {}
+const listLessons = () => $('les').innerHTML = LESSONS.map((l, i) => `<li><button data-i="${i}"><b>${l.name}</b><span>${l.tip}</span><i>${done.includes(i) ? 'Done' : 'Start'}</i></button></li>`).join('');
+listLessons(); $('les').onclick = e => { const b = e.target.closest('button'); if (b) enter('lesson', +b.dataset.i); }; $('go1').onclick = () => enter('lesson', Math.max(0, LESSONS.findIndex((_, i) => !done.includes(i))));
+
+/* ---------- Computer player, in a worker so the board never stutters ---------- */
+let brain = null, asks = 0; const src = $('engine').textContent, LEVEL = { easy: { depth: 1, noise: 70 }, medium: { depth: 2, noise: 14 }, hard: { depth: 4, ms: 1800, noise: 0 } };
+try { brain = new Worker(URL.createObjectURL(new Blob([src + ';onmessage=e=>postMessage({n:e.data.n,m:(e.data.c?RC:RT).think(e.data.S,e.data.o)})'], { type: 'text/javascript' }))); } catch {}
+const think = (S, o) => new Promise(ok => { const n = ++asks, local = () => ok(E.think(S, { ...o, ms: 700 })); if (!brain) return setTimeout(local, 60); const f = e => { if (e.data.n === n) { brain.removeEventListener('message', f); ok(e.data.m); } }; brain.addEventListener('message', f); brain.onerror = () => { brain = null; local(); }; brain.postMessage({ n, S, o, c: square }); });
+
+/* ---------- Game ---------- */
+const SIDES = ['Astronauts', 'Aliens'], ONE = ['Astronaut', 'Alien'], KEYS2 = ['round-trip-2', 'round-trip-classic'], saved = () => { try { return JSON.parse(localStorage.getItem(KEYS2[+square])); } catch {} };
+let S = E.start(), kind = 'friend', level = 'medium', lesson = 0, hist = [], past = [], sel = -1, moves = [], busy = 0, thinking = false, cur = -1, over = '', pend = null, won = false, threats = false, dead = [], token = 0;
+const save = () => { if (kind !== 'lesson') try { localStorage.setItem(KEYS2[+square], JSON.stringify({ kind, level, hist })); } catch {} window.claude?.hot?.snapshot?.(() => ({ square, game: { kind: kind === 'lesson' ? 'friend' : kind, level, hist: kind === 'lesson' ? [] : hist }, lesson: st.mode === 'play' && kind === 'lesson' ? lesson : -1, playing: st.mode === 'play' && $('menu').hidden, email: $('email').value, want: $('want').value })); };
+const load = g => { S = E.start(); hist = []; past = []; dead = []; if (!g) return; kind = g.kind === 'cpu' ? 'cpu' : 'friend'; level = LEVEL[g.level] ? g.level : 'medium'; for (const [id, to, p] of g.hist || []) { const m = E.legal(S, id).find(m => m.to === to); if (!m) break; step(m, p); } };
+function step(m, p) { past.push([S, dead.slice()]); if (m.cap >= 0) dead.push(m.cap); S = E.apply(S, m, p); hist.push([m.id, m.to, p || 0, m.from]); }
+const rest = m => { const q = S.b.indexOf(m.id); m.gone = kind === 'lesson' && q < 0; if (q >= 0) { const p = at3(q); return { x: p.x, y: topY(), z: p.z }; } const n = dead.filter(i => i >> 4 === m.side).indexOf(m.id); if (n < 0) return { x: m.now.x, y: m.now.y, z: m.now.z }; const j = square ? cDeck[m.side][Math.min(n, 15)] : deck[m.side][Math.min(n, 16)]; return { x: j[0], y: square ? 0 : TOP, z: j[1] }; };
+function settle(d = .7) { for (const m of men) { setType(m, S.type[m.id]); gsap.to(m.now, { ...rest(m), duration: calm ? 0 : d, ease: 'sine.inOut', overwrite: true, onUpdate: touch, onComplete: touch }); } }
+const mine = id => id >= 0 && id >> 4 === S.turn && !(kind === 'cpu' && S.turn === 1);
+const options = id => kind === 'lesson' && !LESSONS[lesson].mate ? E.moves(S, id) : E.legal(S, id);
+function pick(id) { sel = id; moves = id >= 0 ? options(id) : []; paint(); }
+const tintSq = (q, c, o) => { const m = glow[q]; if (m) { m.visible = true; m.material.color.set(c); m.material.opacity = o; } };
+function paint() {
+  const L = kind === 'lesson' ? LESSONS[lesson] : null, stt = L && !L.mate ? { check: false, over: '' } : E.status(S), h = hist.at(-1); over = L ? '' : stt.over;
+  if (!over && !L) { const k = [...S.b].join() + S.turn; if (past.filter(([P]) => P.turn === S.turn && [...P.b].join() + P.turn === k).length > 1) over = 'repeat'; }
+  for (const q in glow) glow[q].visible = false;
+  if (threats && !L) for (let q = 0; q < 88; q++) if (glow[q] && E.hit(S, q, kind === 'cpu' ? 1 : 1 - S.turn)) tintSq(q, '#ff6a4d', S.b[q] >= 0 && S.b[q] >> 4 === (kind === 'cpu' ? 0 : S.turn) ? .95 : .55);
+  if (h && !L) { tintSq(h[3], C.sun, .5); tintSq(h[1], C.sun, .5); } if (stt.check) tintSq(E.kingAt(S, S.turn), '#ff3b20', .9); if (sel >= 0) tintSq(S.b.indexOf(sel), C.sun, 1);
+  let d = 0, r = 0; for (const m of [...dots, ...rings]) m.visible = false; for (const m of moves) m.cap >= 0 ? r < 14 && lay(rings[r++], m.to, 1) : d < 56 && lay(dots[d++], m.to, .5); lay(curM, cur, .9);
+  let a = SIDES[S.turn] + ' to move', b = stt.check ? 'Your king is in check.' : 'Tap a piece to see where it can go.';
+  if (kind === 'cpu') { a = S.turn ? 'Aliens are thinking' : 'Your move'; if (S.turn) b = stt.check ? 'You put their king in check.' : 'You’re the astronauts.'; }
+  if (sel >= 0) b = `${ONE[sel >> 4]} ${E.NAME[S.type[sel]]}: ${moves.length === 1 ? '1 move' : moves.length ? moves.length + ' moves' : 'no legal moves'}${stt.check ? ' out of check' : ''}`;
+  if (over === 'mate') { a = kind === 'cpu' ? (S.turn ? 'You win' : 'Aliens win') : SIDES[1 - S.turn] + ' win'; b = 'Checkmate.'; } else if (over) { a = 'Draw'; b = { stalemate: SIDES[S.turn] + ' have no legal move.', fifty: 'Fifty moves without a capture or pawn move.', material: 'Neither side can give checkmate.', repeat: 'Same position three times.' }[over]; }
+  if (L) { a = `Lesson ${lesson + 1} of 6`; b = L.name; }
+  $('turn').replaceChildren(Object.assign(document.createElement('b'), { textContent: a }), b); $('undo').disabled = !hist.length || busy > 0 || thinking || !!L;
+  $('undo').hidden = $('fresh').hidden = $('risk').hidden = !!L; $('risk').setAttribute('aria-pressed', threats); touch();
+}
+const say = (text, buttons) => { $('talk').hidden = !text; $('talkt').textContent = text || ''; $('talkb').replaceChildren(...(buttons || []).map(([t, f, alt]) => { const b = Object.assign(document.createElement('button'), { textContent: t, onclick: f }); if (alt) b.className = 'alt'; return b; })); };
+function startLesson(i) { token++; kind = 'lesson'; lesson = i; won = false; S = setUp(LESSONS[i]); hist = []; past = []; dead = []; sel = -1; moves = []; cur = -1; busy = 0; thinking = false; settle(.8); paint(); say(LESSONS[i].say); }
+function judge(m) { const L = LESSONS[lesson], good = L.take !== undefined ? m.cap === L.take : L.mate ? E.status(S).over === 'mate' : S.type[L.promo] === 'Q';
+  if (good) { won = true; if (!done.includes(lesson)) done.push(lesson); try { localStorage.setItem('round-trip-lessons', JSON.stringify(done)); } catch {} listLessons();
+    return lesson < 5 ? say('That’s it.', [['Next lesson', () => startLesson(lesson + 1)]]) : say('Checkmate. You know the board now.', [['Play the computer', () => startGame('cpu', 'easy')], ['Two players', () => startGame('friend'), 1]]); }
+  S.turn = 0; if (L.promo !== undefined) { say(`Good. ${['', 'Last one', 'Two more', 'Three more'][3 - E.ring(m.to)] || 'Keep going'}.`); paint(); return; }
+  say('Legal, but not the one. Have another look.', [['Try again', () => startLesson(lesson)]]); won = true; paint(); }
+function play(m, p) {
+  if (m.promo && !p) { if (kind === 'lesson') p = 'Q'; else { pend = m; $('promo').hidden = false; $('promo').querySelector('button').focus(); return; } }
+  const id = m.id, man = men[id], jump = S.type[id] === 'N', me = token; step(m, p); if (kind !== 'lesson') save(); sel = -1; moves = []; cur = -1; busy++; paint();
+  // Glide through each space on the path, so going around really goes around
+  const pts = m.path.map(q => { const s = at3(q); return new V3(s.x, 0, s.z); }), curve = pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, 'centripetal') : new THREE.LineCurve3(pts[0], pts[1]);
+  const o = { u: 0 }, dur = calm ? 0 : clamp(.5 + curve.getLength() / 230, .65, 2.4), lift = jump ? 30 : 8, v = new V3(); gsap.killTweensOf(man.now);
+  gsap.to(o, { u: 1, duration: dur, ease: 'sine.inOut', onUpdate() { if (me !== token) return; curve.getPointAt(clamp(o.u), v); man.now.x = v.x; man.now.z = v.z; const h = Math.sin(PI * o.u); man.now.y = topY() + lift * (jump ? h : Math.min(1, 3 * h)); touch(); },
+    onComplete() { if (me !== token) return; busy--; setType(man, S.type[id]); settle(.2); if (kind === 'lesson') judge(m); else { paint(); if (over) say(document.querySelector('#turn b').textContent + '. ' + $('turn').lastChild.textContent, [['Play again', () => startGame(kind, level)]]); else reply(); } } });
+  if (m.castle) { const j = rest(men[m.castle[0]]); gsap.to(men[m.castle[0]].now, { ...j, duration: dur, ease: 'sine.inOut' }); }
+  if (m.cap >= 0) { const n = men[m.cap].now; if (kind === 'lesson') gsap.to(n, { y: 120, duration: calm ? 0 : .7, delay: dur * .7, ease: 'sine.in', onUpdate: touch, onComplete: () => { men[m.cap].gone = true; touch(); } }), men[m.cap].gone = false; else { const j = rest(men[m.cap]); gsap.to(n, { x: j.x, z: j.z, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45, ease: 'sine.inOut', onUpdate: touch }); gsap.to(n, { keyframes: { y: [n.y, 88, j.y], ease: 'sine.inOut' }, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45 }); } }
+}
+async function reply() { if (kind !== 'cpu' || S.turn !== 1 || over || thinking || busy) return; thinking = true; paint(); const me = token, [m] = await Promise.all([think(S, LEVEL[level]), new Promise(r => setTimeout(r, calm ? 0 : 450))]); if (me !== token) return; thinking = false; const k = m && E.legal(S, m.id).find(x => x.to === m.to); if (k) play(k, 'Q'); }
+function choose(q) { if (busy || over || pend || q < 0 || thinking || (kind === 'lesson' && won)) return; if (cur >= 0) cur = q; const m = moves.find(m => m.to === q); if (m) return play(m); const id = S.b[q]; pick(mine(id) && id !== sel ? id : -1); }
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), -TOP), hit = new V3();
+function tap(e) {
+  const b = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
+  let g = -1; if (ray.ray.intersectPlane(plane, hit) && square) { rig.worldToLocal(hit); const f = Math.floor(hit.x / SQ + 4), w = Math.floor(4 - hit.z / SQ); if (f >= 0 && f < 8 && w >= 0 && w < 8) g = w < 4 ? (3 - w) * 22 + f : (w - 4) * 22 + f + 11; } else if (ray.ray.intersectPlane(plane, hit)) { rig.worldToLocal(hit); const r = Math.floor((Math.hypot(hit.x, hit.z) - R0) / RW), c = Math.round(Math.atan2(hit.x, hit.z) / (PI / 11) + 3.5); if (r >= -1 && r < 4) { const q = Math.max(0, r) * 22 + ((c % 22) + 22) % 22; if (RT.on(q)) g = q; } }
+  const h = ray.intersectObjects(men.filter(m => S.b.includes(m.id)).map(m => m.g), true)[0], q = h ? S.b.indexOf(h.object.userData.id) : -1;
+  // A legal target on the ground wins over a tall piece standing in front of it
+  cur = -1; choose(g >= 0 && moves.some(m => m.to === g) ? g : q >= 0 ? q : g);
+}
+cv.addEventListener('keydown', e => {
+  if (st.mode !== 'play') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { st.spinWant += e.key === 'ArrowLeft' ? -.3 : .3; touch(); } return; }
+  const d = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowUp: [1, 0], ArrowDown: [-1, 0] }[e.key];
+  if (d) { e.preventDefault(); if (cur < 0) cur = S.b.indexOf(sel >= 0 ? sel : [...S.b].find(mine)); else { const far = E.col(cur) > 10, n = E.at(cur, far ? -d[0] : d[0], far ? -d[1] : d[1]); if (n >= 0) cur = n; } paint(); }
+  if ((e.key === 'Enter' || e.key === ' ') && cur >= 0) { e.preventDefault(); choose(cur); }
+});
+let opener = null;
+const menu = on => { $('menu').hidden = !on; $('hud').hidden = on; $('mlearn').hidden = square; $('mhead').textContent = square ? 'Play the Classic' : 'How do you want to play?'; $('cont').hidden = !hist.length || kind === 'lesson'; if (on) { say(''); $('menu').querySelector('button:not([hidden])').focus({ preventScroll: true }); } };
+function startGame(k, l) { token++; kind = k; if (l) level = l; S = E.start(); hist = []; past = []; dead = []; busy = 0; thinking = false; pend = null; won = false; cur = -1; say(''); menu(false); settle(); pick(-1); save(); }
+function enter(k, i, sq = false) {
+  if (st.mode !== 'play') {
+    if (square !== sq) { useBoard(sq); st.t = 0; } if (sq) cAuto?.kill();
+    opener = document.activeElement; ghostAll(''); st.e = 0; st.mode = 'play'; soft = 0; $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; document.querySelector('main').inert = document.querySelector('header').inert = true;
+    st.spinWant = 0; top = false; $('view').textContent = 'Top view'; host('h-play'); cc.connect(cv); const far = 232 / 2 / T / Math.min(1, W / H); cc.minDistance = far * .25; cc.maxDistance = far * 2.2; cc.azimuthAngle %= PI * 2; aim(false);
+    kind = 'friend'; try { load(saved()); } catch { load(); } settle(0);
+    gsap.killTweensOf(st); gsap.timeline({ onUpdate: touch }).to(st, { t: 1, duration: calm ? 0 : .4 + 4.8 * (1 - st.t), ease: 'sine.inOut' }).to(st, { game: 1, duration: calm ? 0 : 1.1, ease: 'sine.inOut' });
+  }
+  cv.setAttribute('aria-label', (square ? 'Square' : 'Round') + ' chess board. Arrow keys move between spaces, Enter selects.');
+  if (k === 'lesson') { menu(false); startLesson(i); } else if (k === 'go') { menu(false); pick(-1); reply(); } else { pick(-1); menu(true); }
+}
+function leave() {
+  token++; busy = 0; thinking = false; gsap.killTweensOf(st); $('play').hidden = true; $('promo').hidden = true; pend = null; say(''); cc.disconnect(); cv.style.touchAction = ''; document.documentElement.style.overflow = ''; document.querySelector('main').inert = document.querySelector('header').inert = false;
+  sel = -1; moves = []; cur = -1; for (const m of [...Object.values(glow), ...dots, ...rings, curM]) m.visible = false; if (kind !== 'lesson') settle(0); for (const m of men) { m.gone = false; setType(m, m.type); }
+  const r = $('h-parts').getBoundingClientRect(), p = r.top < innerHeight && r.bottom > 0; const m = square ? 'classic' : p ? 'parts' : 'story'; st.mode = m; if (m === 'classic') cSet(1); scrolled(); soft = performance.now() + 1200; if (m === 'parts') { st.t = 0; st.game = 0; } host('h-' + m);
+  opener?.focus?.({ preventScroll: true }); save();
+}
+for (const i of ['hplay', 'play1', 'play2']) $(i).onclick = () => enter(); $('cplay').onclick = () => enter(0, 0, true); $('quit').onclick = leave; $('quit2').onclick = leave;
+$('menu').addEventListener('click', e => { const d = e.target.dataset; if (d.go === 'learn') { menu(false); startLesson(Math.max(0, LESSONS.findIndex((_, i) => !done.includes(i)))); } if (d.go === 'cpu') startGame('cpu', d.l); if (d.go === 'friend') startGame('friend'); if (d.go === 'cont') { menu(false); settle(); pick(-1); reply(); } });
+$('undo').onclick = () => { if (busy || thinking || !hist.length) return; token++; say(''); do { [S, dead] = past.pop(); hist.pop(); } while (kind === 'cpu' && S.turn === 1 && hist.length); settle(); pick(-1); save(); reply(); };
+$('fresh').onclick = () => { if (!busy) menu(true); };
+$('risk').onclick = () => { threats = !threats; paint(); };
+$('view').onclick = () => { top = !top; $('view').textContent = top ? 'Angle view' : 'Top view'; aim(true); touch(); };
+$('spin').onclick = () => { cc.rotate(PI, 0, true); touch(); };
+$('promo').onclick = e => { const p = e.target.dataset.p; if (!p || !pend) return; const m = pend; pend = null; $('promo').hidden = true; play(m, p); };
+addEventListener('keydown', e => { if (st.mode !== 'play') return; if (e.key === 'Escape') { if (pend) { pend = null; $('promo').hidden = true; pick(-1); } else if (sel >= 0) pick(-1); else leave(); } if (e.key === 'Tab') { const f = [...$('play').querySelectorAll('button:not(:disabled),canvas')].filter(b => b.offsetParent), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } });
+
+/* ---------- Start ---------- */
+function boot(d = {}) {
+  if (d?.square && d.playing) useBoard(true); try { load(d?.game || saved()); } catch { load(); }
+  if (d?.email) $('email').value = d.email; if (d?.want) $('want').value = d.want;
+  $('load').remove(); host('h-story'); scrolled(); st.t = st.want; aim(false); touch(3); requestAnimationFrame(tick); $('email').addEventListener('input', save); $('want').addEventListener('change', save);
+  if (d?.lesson >= 0) enter('lesson', d.lesson); else if (d?.playing) enter('go', 0, !!d.square);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
