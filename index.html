@@ -547,7 +547,8 @@ const cDeck = [0, 1].map(s => [...Array(16)].map((_, i) => [(i % 8 - 3.5) * 16, 
 let square = false, E = RT; const topY = () => square ? CTOP : TOP, at3 = q => square ? cSpot(q) : spot(q);
 
 /* ---------- Highlights ---------- */
-const flat = (g, c, o) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false })); m.visible = false; rig.add(m); return m; };
+const hints = new THREE.Group(); rig.add(hints); // every highlight on the board, shown once the board is set
+const flat = (g, c, o) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false })); m.visible = false; hints.add(m); return m; };
 const cSqG = new THREE.BoxGeometry(SQ - 1.2, .4, SQ - 1), cover = [0, 1, 2, 3].map(r => slab(r, .5, .3, 0)), glows = [{}, {}]; let glow = glows[0]; for (let q = 0; q < 88; q++) if (RT.on(q)) { const m = flat(cover[RT.ring(q)], C.sun, .9); m.rotation.y = ang(q % 22); m.position.y = TOP + .1; glows[0][q] = m; }
 for (let q = 0; q < 88; q++) if (RC.on(q)) { const m = flat(cover[0], C.sun, .9); m.geometry = cSqG; const p = cSpot(q); m.position.set(p.x, CTOP + .1, p.z); glows[1][q] = m; }
 const dots = [...Array(56)].map(() => flat(new THREE.CylinderGeometry(3.9, 3.9, .9, 24), '#cf2f1b', 1)), rings = [...Array(14)].map(() => flat(new THREE.TorusGeometry(7.4, 1.1, 10, 36).rotateX(PI / 2), '#cf2f1b', 1)), curM = flat(new THREE.TorusGeometry(8.6, .9, 8, 4).rotateX(PI / 2).rotateY(PI / 4), C.ink, 1);
@@ -590,16 +591,17 @@ function keyed(t, K = KEYS) { let i = 0; while (i < K.length - 2 && t > K[i + 1]
 const CLOSE = [98, 74, 58, 64, -20, 74], CLOSEW = [124, 96, 48, 64, -12, 62]; // the last shot: width, height, look-at height, tilt, angle, and how far toward the astronauts
 function frame(w, h, y, pol, az, fw, fh, smooth, tz = 0) { const d = Math.max(h / 2 / T / fh, w / 2 / T / (W / H) / fw) + 40, p = pol * RAD, a = az * RAD; cc.setLookAt(Math.sin(p) * Math.sin(a) * d, y + Math.cos(p) * d, tz + Math.sin(p) * Math.cos(a) * d, 0, y, tz, smooth); }
 const CKEYS = [[0, 140, 284, 138, 80, 14], [.1, 170, 390, 192, 79, 11], [.22, 230, 410, 196, 77, 7], [.36, 260, 360, 150, 70, 0], [.5, 270, 330, 100, 62, -10], [.7, 258, 330, 88, 54, -4], [1, 246, 340, 80, 50, 10]];
-let top = false, soft = 0;
+let top = false, soft = 0, facing = 0; // facing: 0 or 180, the side of the board nearest you
+const unwind = goal => { const a = cc.azimuthAngle, b = a - 2 * PI * Math.round((a - goal * RAD) / (2 * PI)); if (b !== a) cc.azimuthAngle = b; }; // so a glide never takes the long way round
 function aim(smooth) {
   const wide = W >= 900;
   if (st.mode === 'story') { let [, w, h, y, p, a] = keyed(st.t); const z = seg(st.z, 0, 1), C2 = wide ? CLOSEW : CLOSE; w *= (C2[0] / w) ** z; h *= (C2[1] / h) ** z; y = mix(y, C2[2], z); p = mix(p, C2[3], z); a = mix(a, C2[4], z); st.sx = wide ? mix(.18, .2, z) : 0; st.sy = wide ? -.05 * st.t : mix(.155, .13, seg(st.t, 0, .2)); frame(w, h, y, p, a, wide ? .6 : .95, wide ? mix(.86, .74, st.t) : mix(.53, .58, seg(st.t, 0, .2)), smooth, C2[5] * z); }
   if (st.mode === 'parts') { st.sx = st.sy = 0; frame(mix(178, 330, st.e), mix(246, 390, st.e), mix(114, 152, st.e), 70, 14, .96, .94, smooth); }
   if (st.mode === 'classic') { const [, w, h, y, p, a] = keyed(st.t, CKEYS); st.sx = st.sy = 0; frame(w, h, y, p, a, .96, .94, smooth); }
-  if (st.mode === 'play' && square) { st.sx = 0; st.sy = W < 700 ? .02 : .01; frame(178, top ? 214 : 196, 8, top ? 1 : 36, 0, .97, H < 700 ? .72 : .78, smooth); } else if (st.mode === 'play') { st.sx = 0; st.sy = W < 700 ? .03 : .02; frame(232, 232, 34, top ? 1 : 38, 0, .98, H < 700 ? .72 : .78, smooth); }
+  if (st.mode === 'play' && square) { st.sx = 0; st.sy = W < 700 ? .02 : .01; frame(178, top ? 214 : 196, 8, top ? 1 : 36, facing, .97, H < 700 ? .72 : .78, smooth); } else if (st.mode === 'play') { st.sx = 0; st.sy = W < 700 ? .03 : .02; frame(232, 232, 34, top ? 1 : 38, facing, .98, H < 700 ? .72 : .78, smooth); }
 }
-const host = id => { $(id).append(cv); size(); };
-function size() { const p = cv.parentElement; if (!p) return; const w = p.clientWidth, h = p.clientHeight; if (!w || !h) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; aim(false); st.shiftX = st.sx; st.shiftY = st.sy; touch(); }
+const host = (id, glide) => { $(id).append(cv); size(!!glide); }; // glide: keep the current view and move from it
+function size(how) { const p = cv.parentElement; if (!p) return; const w = p.clientWidth, h = p.clientHeight; if (!w || !h || Array.isArray(how) && w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; aim(how === true); if (how !== true) { st.shiftX = st.sx; st.shiftY = st.sy; } touch(); }
 const roStage = new ResizeObserver(size); for (const i of ['h-story', 'h-parts', 'h-classic', 'h-play']) roStage.observe($(i));
 
 /* ---------- Draw loop: only draws when something is moving ---------- */
@@ -614,31 +616,33 @@ function tick(now) {
   near('shiftX', st.sx, dt, 4); near('shiftY', st.sy, dt, 4);
   if (cc.update(dt)) touch();
   if (need-- <= 0) { need = 0; return; }
-  cam.setViewOffset(W, H, -st.shiftX * W, st.shiftY * H, W, H); pose(); renderer.render(scene, cam);
+  hints.visible = st.game > .6; cam.setViewOffset(W, H, -st.shiftX * W, st.shiftY * H, W, H); pose(); renderer.render(scene, cam);
 }
 
 /* ---------- Scroll story ---------- */
-const story = $('story'), caps = [...document.querySelectorAll('.cap')], marks = [.07, .285, .44, .61, .87];
+const story = $('story'), caps = [...document.querySelectorAll('.cap')], marks = [.07, .285, .44, .61, .87]; caps.at(-1).classList.add('card');
 function scrolled() {
-  const r = story.getBoundingClientRect(), h = story.offsetHeight - innerHeight, p = clamp(-r.top / h); st.want = clamp(p * 1.342); st.zwant = clamp((p * 1.342 - 1.02) / .27); // the board is set, then the camera glides in
-  const n = marks.filter(m => st.want > m).length; document.querySelector('header').classList.toggle('solid', r.bottom < innerHeight - 40 || st.zwant > .25); caps.at(-1).classList.toggle('card', st.zwant > .12); caps.forEach((c, i) => c.classList.toggle('on', i === n)); touch();
+  const r = story.getBoundingClientRect(), h = story.offsetHeight - innerHeight, p = clamp(-r.top / h); st.want = clamp(p * 1.342); const z = clamp((p * 1.342 - 1.02) / .27); if (z > 0 && !st.zwant && st.mode === 'story') st.spinWant = 2 * PI * Math.round(st.spinWant / (2 * PI)); st.zwant = z; // the board is set, turns to face front, then the camera glides in
+  const n = marks.filter(m => st.want > m).length; document.querySelector('header').classList.toggle('solid', r.bottom < innerHeight - 40 || st.zwant > .25); caps.forEach((c, i) => c.classList.toggle('on', i === n)); touch();
 }
 addEventListener('scroll', scrolled, { passive: true }); addEventListener('resize', scrolled);
-const toMode = (m, h) => { if (st.mode === m || st.mode === 'play') return; st.mode = m; st.spinWant = st.spin = 0; useBoard(m === 'classic'); st.game = 0; for (const p of men) setType(p, p.type); if (m === 'classic') { ghostAll(''); st.e = 0; st.t = st.cwant; } else if (m === 'parts') { st.t = 0; st.game = 0; } else { ghostAll(''); st.t = st.want; } host(h); };
+const toMode = (m, h) => { if (st.mode === m || st.mode === 'play') return; st.mode = m; st.spinWant = st.spin = 0; useBoard(m === 'classic'); st.game = 0; for (const p of men) setType(p, p.type); if (m === 'classic') { ghostAll(''); st.e = 0; st.t = st.cwant; } else if (m === 'parts') { st.t = 0; st.game = 0; } else { ghostAll(''); st.e = 0; st.t = st.want; st.z = st.zwant; } host(h); };
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) toMode({ 'h-parts': 'parts', 'h-classic': 'classic' }[e.target.id] || 'story', e.target.id); }), { rootMargin: '80px' }); for (const i of ['h-story', 'h-parts', 'h-classic']) io.observe($(i));
 /* The Classic opens by itself the first time you reach it, then the slider is yours */
 let cAuto = null; const cSet = v => { st.cwant = v; $('cu').value = v * 100; touch(); };
-const cGlide = to => { cAuto?.kill(); const o = { v: st.cwant }; if (calm) return cSet(to); cAuto = gsap.to(o, { v: to, duration: 1 + 8 * Math.abs(to - o.v), ease: 'sine.inOut', onUpdate: () => cSet(o.v) }); $('cgo').textContent = to ? 'Close it' : 'Open it'; };
-$('cu').oninput = e => { cAuto?.kill(); st.cwant = e.target.value / 100; $('cgo').textContent = st.cwant > .5 ? 'Close it' : 'Open it'; touch(); }; $('cgo').onclick = () => cGlide($('cgo').textContent === 'Open it' ? 1 : 0);
+const cMark = open => $('cgo').textContent = open ? 'Close it' : 'Open it';
+const cGlide = to => { cAuto?.kill(); cMark(to); const o = { v: st.cwant }; if (calm) return cSet(to); cAuto = gsap.to(o, { v: to, duration: 1 + 8 * Math.abs(to - o.v), ease: 'sine.inOut', onUpdate: () => cSet(o.v) }); };
+$('cu').oninput = e => { cAuto?.kill(); st.cwant = e.target.value / 100; cMark(st.cwant > .5); touch(); }; $('cgo').onclick = () => cGlide($('cgo').textContent === 'Open it' ? 1 : 0);
 const cSee = new IntersectionObserver(es => { if (es[0].isIntersecting && !cAuto && st.cwant === 0) { cSee.disconnect(); setTimeout(() => st.cwant === 0 && cGlide(1), calm ? 0 : 900); } }, { threshold: .6 }); cSee.observe($('h-classic'));
-$('open1').onclick = () => { const o = { y: scrollY }, end = story.offsetTop + story.offsetHeight - innerHeight; if (calm) return scrollTo(0, end); const tw = gsap.to(o, { y: end, duration: 14, ease: 'sine.inOut', onUpdate: () => scrollTo(0, o.y) }); for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => tw.kill(), { once: true, passive: true }); };
+let ride = null; const stopRide = () => { ride?.kill(); ride = null; }; for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(ev, stopRide, { passive: true, capture: true });
+$('open1').onclick = () => { stopRide(); const o = { y: scrollY }, end = story.offsetTop + story.offsetHeight - innerHeight; if (calm) return scrollTo(0, end); ride = gsap.to(o, { y: end, duration: 14, ease: 'sine.inOut', onUpdate: () => scrollTo(0, o.y) }); };
 
 /* Drag sideways to turn the model (vertical swipes still scroll the page) */
 let drag = null;
 cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, s: st.spinWant, t: performance.now(), id: e.pointerId, multi: drag && drag.id !== e.pointerId }; if (st.mode !== 'play') cv.style.cursor = 'grabbing'; });
 addEventListener('pointermove', e => { if (drag && st.mode !== 'play') { st.spinWant = drag.s + (e.clientX - drag.x) * .009; touch(); } });
 addEventListener('pointerup', e => { if (drag && st.mode === 'play' && !drag.multi && e.target === cv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9 && performance.now() - drag.t < 500) tap(e); drag = null; cv.style.cursor = ''; });
-addEventListener('pointercancel', () => { drag = null; cv.style.cursor = ''; });
+addEventListener('pointercancel', () => { if (drag && st.mode !== 'play') { st.spinWant = drag.s; touch(); } /* it was a scroll, not a turn */ drag = null; cv.style.cursor = ''; });
 
 /* ---------- Parts list ---------- */
 const PARTS = [['nose', 'Nose cone', 1, '142 × 142 × 146 mm. Its lip locks the hull shut'], ['magnets', 'Magnet', 8, '5 × 2 mm disc. Four in the nose, four in the hull, all sealed in'], ['hull', 'Hull panel', 11, '33 × 68 × 38 mm. The tail fin becomes a leg'], ['inner', 'Inner panel', 11, '33 × 68 × 5 mm. Drops into the gap between two hull panels'], ['tiles', 'Board space', 76, 'Four sizes, 14 to 32 mm wide. 38 cream and 38 teal'], ['tray', 'Middle tray', 1, '89 × 89 × 34 mm. A pocket for each alien, and lines that show where columns cross'], ['base', 'Engine bell', 1, '89 × 89 × 35 mm. Holds every hinge, with a pocket for each astronaut'], ['pins', 'Hinge pin', 22, 'Cut from 1.75 mm filament, so there’s nothing to buy'], ['astronauts', 'Astronauts', 16, '13 mm base, up to 31 mm tall'], ['aliens', 'Aliens', 16, '13 mm base, up to 31 mm tall']];
@@ -674,7 +678,7 @@ const save = () => { if (kind !== 'lesson') try { localStorage.setItem(KEYS2[+sq
 const load = g => { S = E.start(); hist = []; past = []; dead = []; if (!g) return; kind = g.kind === 'cpu' ? 'cpu' : 'friend'; level = LEVEL[g.level] ? g.level : 'medium'; for (const [id, to, p] of g.hist || []) { const m = E.legal(S, id).find(m => m.to === to); if (!m) break; step(m, p); } };
 function step(m, p) { past.push([S, dead.slice()]); if (m.cap >= 0) dead.push(m.cap); S = E.apply(S, m, p); hist.push([m.id, m.to, p || 0, m.from]); }
 const rest = m => { const q = S.b.indexOf(m.id); m.gone = kind === 'lesson' && q < 0; if (q >= 0) { const p = at3(q); return { x: p.x, y: topY(), z: p.z }; } const n = dead.filter(i => i >> 4 === m.side).indexOf(m.id); if (n < 0) return { x: m.now.x, y: m.now.y, z: m.now.z }; const j = square ? cDeck[m.side][Math.min(n, 15)] : deck[m.side][Math.min(n, 16)]; return { x: j[0], y: square ? 0 : TOP, z: j[1] }; };
-function settle(d = .7) { for (const m of men) { setType(m, S.type[m.id]); gsap.to(m.now, { ...rest(m), duration: calm ? 0 : d, ease: 'sine.inOut', overwrite: true, onUpdate: touch, onComplete: touch }); } }
+function settle(d = .7, keep) { for (const m of men) { if (keep && m.fly) continue; m.fly = false; setType(m, S.type[m.id]); gsap.to(m.now, { ...rest(m), duration: calm ? 0 : d, ease: 'sine.inOut', overwrite: true, onUpdate: touch, onComplete: touch }); } }
 const mine = id => id >= 0 && id >> 4 === S.turn && !(kind === 'cpu' && S.turn === 1);
 const options = id => kind === 'lesson' && !LESSONS[lesson].mate ? E.moves(S, id) : E.legal(S, id);
 function pick(id) { sel = id; moves = id >= 0 ? options(id) : []; paint(); }
@@ -708,14 +712,15 @@ function play(m, p) {
   const pts = m.path.map(q => { const s = at3(q); return new V3(s.x, 0, s.z); }), curve = pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, 'centripetal') : new THREE.LineCurve3(pts[0], pts[1]);
   const o = { u: 0 }, dur = calm ? 0 : clamp(.5 + curve.getLength() / 230, .65, 2.4), lift = jump ? 30 : 8, v = new V3(); gsap.killTweensOf(man.now);
   gsap.to(o, { u: 1, duration: dur, ease: 'sine.inOut', onUpdate() { if (me !== token) return; curve.getPointAt(clamp(o.u), v); man.now.x = v.x; man.now.z = v.z; const h = Math.sin(PI * o.u); man.now.y = topY() + lift * (jump ? h : Math.min(1, 3 * h)); touch(); },
-    onComplete() { if (me !== token) return; busy--; setType(man, S.type[id]); settle(.2); if (kind === 'lesson') judge(m); else { paint(); if (over) say(document.querySelector('#turn b').textContent + '. ' + $('turn').lastChild.textContent, [['Play again', () => startGame(kind, level)]]); else reply(); } } });
+    onComplete() { if (me !== token) return; busy--; setType(man, S.type[id]); settle(.2, true); if (kind === 'lesson') judge(m); else { paint(); if (over) say(document.querySelector('#turn b').textContent + '. ' + $('turn').lastChild.textContent, [['Play again', () => startGame(kind, level)]]); else reply(); } } });
   if (m.castle) { const j = rest(men[m.castle[0]]); gsap.to(men[m.castle[0]].now, { ...j, duration: dur, ease: 'sine.inOut' }); }
-  if (m.cap >= 0) { const n = men[m.cap].now; if (kind === 'lesson') gsap.to(n, { y: 120, duration: calm ? 0 : .7, delay: dur * .7, ease: 'sine.in', onUpdate: touch, onComplete: () => { men[m.cap].gone = true; touch(); } }), men[m.cap].gone = false; else { const j = rest(men[m.cap]); gsap.to(n, { x: j.x, z: j.z, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45, ease: 'sine.inOut', onUpdate: touch }); gsap.to(n, { keyframes: { y: [n.y, 88, j.y], ease: 'sine.inOut' }, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45 }); } }
+  if (m.cap >= 0) { const n = men[m.cap].now, land = () => { men[m.cap].fly = false; touch(); }; men[m.cap].fly = true; if (kind === 'lesson') gsap.to(n, { y: 120, duration: calm ? 0 : .7, delay: dur * .7, ease: 'sine.in', onUpdate: touch, onComplete: () => { men[m.cap].gone = true; land(); } }), men[m.cap].gone = false; else { const j = rest(men[m.cap]); gsap.to(n, { x: j.x, z: j.z, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45, ease: 'sine.inOut', onUpdate: touch, onComplete: land }); gsap.to(n, { keyframes: { y: [n.y, 88, j.y], ease: 'sine.inOut' }, duration: calm ? 0 : 1.1, delay: calm ? 0 : dur * .45 }); } }
 }
 async function reply() { if (kind !== 'cpu' || S.turn !== 1 || over || thinking || busy) return; thinking = true; paint(); const me = token, [m] = await Promise.all([think(S, LEVEL[level]), new Promise(r => setTimeout(r, calm ? 0 : 450))]); if (me !== token) return; thinking = false; const k = m && E.legal(S, m.id).find(x => x.to === m.to); if (k) play(k, 'Q'); }
 function choose(q) { if (busy || over || pend || q < 0 || thinking || (kind === 'lesson' && won)) return; if (cur >= 0) cur = q; const m = moves.find(m => m.to === q); if (m) return play(m); const id = S.b[q]; pick(mine(id) && id !== sel ? id : -1); }
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), -TOP), hit = new V3();
 function tap(e) {
+  if (st.game < 1) return; // the board is still opening
   const b = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
   let g = -1; if (ray.ray.intersectPlane(plane, hit) && square) { rig.worldToLocal(hit); const f = Math.floor(hit.x / SQ + 4), w = Math.floor(4 - hit.z / SQ); if (f >= 0 && f < 8 && w >= 0 && w < 8) g = w < 4 ? (3 - w) * 22 + f : (w - 4) * 22 + f + 11; } else if (ray.ray.intersectPlane(plane, hit)) { rig.worldToLocal(hit); const r = Math.floor((Math.hypot(hit.x, hit.z) - R0) / RW), c = Math.round(Math.atan2(hit.x, hit.z) / (PI / 11) + 3.5); if (r >= -1 && r < 4) { const q = Math.max(0, r) * 22 + ((c % 22) + 22) % 22; if (RT.on(q)) g = q; } }
   const h = ray.intersectObjects(men.filter(m => S.b.includes(m.id)).map(m => m.g), true)[0], q = h ? S.b.indexOf(h.object.userData.id) : -1;
@@ -726,16 +731,17 @@ cv.addEventListener('keydown', e => {
   if (st.mode !== 'play') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { st.spinWant += e.key === 'ArrowLeft' ? -.3 : .3; touch(); } return; }
   const d = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowUp: [1, 0], ArrowDown: [-1, 0] }[e.key];
   if (d) { e.preventDefault(); if (cur < 0) cur = S.b.indexOf(sel >= 0 ? sel : [...S.b].find(mine)); else { const far = E.col(cur) > 10, n = E.at(cur, far ? -d[0] : d[0], far ? -d[1] : d[1]); if (n >= 0) cur = n; } paint(); }
-  if ((e.key === 'Enter' || e.key === ' ') && cur >= 0) { e.preventDefault(); choose(cur); }
+  if ((e.key === 'Enter' || e.key === ' ') && cur >= 0) { e.preventDefault(); if (st.game === 1) choose(cur); }
 });
 let opener = null;
-const menu = on => { $('menu').hidden = !on; $('hud').hidden = on; $('mlearn').hidden = square; $('mhead').textContent = square ? 'Play the Classic' : 'How do you want to play?'; $('cont').hidden = !hist.length || kind === 'lesson'; if (on) { say(''); $('menu').querySelector('button:not([hidden])').focus({ preventScroll: true }); } };
+const drop = () => { pend = null; $('promo').hidden = true; };
+const menu = on => { if (on) drop(); $('menu').hidden = !on; $('hud').hidden = on; $('mlearn').hidden = square; $('mhead').textContent = square ? 'Play the Classic' : 'How do you want to play?'; $('cont').hidden = !hist.length || kind === 'lesson'; if (on) { say(''); $('menu').querySelector('button:not([hidden])').focus({ preventScroll: true }); } };
 function startGame(k, l) { token++; kind = k; if (l) level = l; S = E.start(); hist = []; past = []; dead = []; busy = 0; thinking = false; pend = null; won = false; cur = -1; say(''); menu(false); settle(); pick(-1); save(); }
 function enter(k, i, sq = false) {
   if (st.mode !== 'play') {
-    if (square !== sq) { useBoard(sq); st.t = 0; } if (sq) cAuto?.kill();
+    stopRide(); const swap = square !== sq; if (swap) { useBoard(sq); st.t = 0; } if (sq) cAuto?.kill();
     opener = document.activeElement; ghostAll(''); st.e = 0; st.mode = 'play'; soft = 0; $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; document.querySelector('main').inert = document.querySelector('header').inert = true;
-    st.spinWant = 0; top = false; $('view').textContent = 'Top view'; host('h-play'); cc.connect(cv); const far = 232 / 2 / T / Math.min(1, W / H); cc.minDistance = far * .25; cc.maxDistance = far * 2.2; cc.azimuthAngle %= PI * 2; aim(false);
+    st.spinWant = 0; top = false; $('view').textContent = 'Top view'; facing = 0; unwind(0); host('h-play', !swap); cc.connect(cv); const far = 232 / 2 / T / Math.min(1, W / H); cc.minDistance = far * .25; cc.maxDistance = far * 2.2;
     kind = 'friend'; try { load(saved()); } catch { load(); } settle(0);
     gsap.killTweensOf(st); gsap.timeline({ onUpdate: touch }).to(st, { t: 1, duration: calm ? 0 : .4 + 4.8 * (1 - st.t), ease: 'sine.inOut' }).to(st, { game: 1, duration: calm ? 0 : 1.1, ease: 'sine.inOut' });
   }
@@ -745,16 +751,22 @@ function enter(k, i, sq = false) {
 function leave() {
   token++; busy = 0; thinking = false; gsap.killTweensOf(st); $('play').hidden = true; $('promo').hidden = true; pend = null; say(''); cc.disconnect(); cv.style.touchAction = ''; document.documentElement.style.overflow = ''; document.querySelector('main').inert = document.querySelector('header').inert = false;
   sel = -1; moves = []; cur = -1; for (const m of [...Object.values(glow), ...dots, ...rings, curM]) m.visible = false; if (kind !== 'lesson') settle(0); for (const m of men) { m.gone = false; setType(m, m.type); }
-  const r = $('h-parts').getBoundingClientRect(), p = r.top < innerHeight && r.bottom > 0; const m = square ? 'classic' : p ? 'parts' : 'story'; st.mode = m; if (m === 'classic') cSet(1); scrolled(); soft = performance.now() + 1200; if (m === 'parts') { st.t = 0; st.game = 0; } host('h-' + m);
-  opener?.focus?.({ preventScroll: true }); save();
+  // Go back to the model nearest the screen, whichever board was being played
+  const far = m => { const r = $('h-' + m).getBoundingClientRect(); return Math.max(0, r.top - innerHeight, -r.bottom); }, off = m => { const r = $('h-' + m).getBoundingClientRect(); return Math.abs(Math.min(Math.max(innerHeight / 2, r.top), r.bottom) - innerHeight / 2); };
+  const m = ['story', 'parts', 'classic'].sort((a, b) => far(a) - far(b) || off(a) - off(b))[0], swap = square !== (m === 'classic');
+  st.mode = m; save(); if (square) { cAuto?.kill(); cSet(1); cMark(1); } scrolled(); unwind(0);
+  if (swap) { useBoard(m === 'classic'); st.game = 0; st.spin = st.spinWant = 0; st.t = m === 'classic' ? st.cwant : m === 'parts' ? 0 : st.want; st.z = m === 'story' ? st.zwant : 0; for (const p of men) setType(p, p.type); }
+  if (m === 'parts') { st.t = 0; st.game = 0; }
+  soft = swap ? 0 : performance.now() + 2200; host('h-' + m, !swap);
+  opener?.focus?.({ preventScroll: true });
 }
 for (const i of ['hplay', 'play1', 'play2']) $(i).onclick = () => enter(); $('cplay').onclick = () => enter(0, 0, true); $('quit').onclick = leave; $('quit2').onclick = leave;
 $('menu').addEventListener('click', e => { const d = e.target.dataset; if (d.go === 'learn') { menu(false); startLesson(Math.max(0, LESSONS.findIndex((_, i) => !done.includes(i)))); } if (d.go === 'cpu') startGame('cpu', d.l); if (d.go === 'friend') startGame('friend'); if (d.go === 'cont') { menu(false); settle(); pick(-1); reply(); } });
-$('undo').onclick = () => { if (busy || thinking || !hist.length) return; token++; say(''); do { [S, dead] = past.pop(); hist.pop(); } while (kind === 'cpu' && S.turn === 1 && hist.length); settle(); pick(-1); save(); reply(); };
+$('undo').onclick = () => { if (pend) { drop(); return pick(-1); } if (busy || thinking || !hist.length) return; token++; say(''); do { [S, dead] = past.pop(); hist.pop(); } while (kind === 'cpu' && S.turn === 1 && hist.length); settle(); pick(-1); save(); reply(); };
 $('fresh').onclick = () => { if (!busy) menu(true); };
 $('risk').onclick = () => { threats = !threats; paint(); };
-$('view').onclick = () => { top = !top; $('view').textContent = top ? 'Angle view' : 'Top view'; aim(true); touch(); };
-$('spin').onclick = () => { cc.rotate(PI, 0, true); touch(); };
+$('view').onclick = () => { top = !top; unwind(facing); $('view').textContent = top ? 'Angle view' : 'Top view'; aim(true); touch(); };
+$('spin').onclick = () => { facing = 180 - facing; cc.rotate(PI, 0, true); touch(); };
 $('promo').onclick = e => { const p = e.target.dataset.p; if (!p || !pend) return; const m = pend; pend = null; $('promo').hidden = true; play(m, p); };
 addEventListener('keydown', e => { if (st.mode !== 'play') return; if (e.key === 'Escape') { if (pend) { pend = null; $('promo').hidden = true; pick(-1); } else if (sel >= 0) pick(-1); else leave(); } if (e.key === 'Tab') { const f = [...$('play').querySelectorAll('button:not(:disabled),canvas')].filter(b => b.offsetParent), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } });
 
